@@ -34,7 +34,7 @@ export default [
     image: pixelFantasyWarImage,
     description:
       'A turn-based tactics game in the style of Fire Emblem and Final Fantasy Tactics. Build a 100-point army from 14 classes and battle on 12 maps against the AI, a friend on the same device, or online. Built with Excalibur, plugin-tiled and Lit.',
-    url: 'https://pixelwar-dda.pages.dev/',
+    url: 'https://pixelwarfantasy.pages.dev/',
     source: 'https://github.com/JeanOmeg',
   },
   {
