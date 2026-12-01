@@ -238,6 +238,13 @@ Actors have the following **extra** events you can subscribe to:
 - `pointerdragmove` - When a pointer drags an actor
 - `pointerdragend` - When a pointer ends a drag on an actor
 
+:::note
+
+Actors receive pointer events from the highest `z` down, and calling `evt.cancel()` in a handler stops the event from reaching the actors below.
+If an actor cancels the pointer's moves in its `pointermove` handler, the actors below it get `pointerleave` while it covers them, and `pointerenter` again once it no longer does.
+
+:::
+
 ## Checking the Pointer Type
 
 The primary pointer can be a mouse, stylus, or single finger touch event. You

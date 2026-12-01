@@ -366,6 +366,45 @@ describe('A pointer', () => {
     expect(actualOrder).toEqual(['actor4', 'actor3']);
   });
 
+  it('moves pointerenter and pointerleave to the actor above when it cancels the pointer moves', () => {
+    const received = [] as string[];
+
+    // back covers x 0-200, front covers x 100-300, so they overlap at x 100-200
+    const back = new ex.Actor({ x: 100, y: 100, width: 200, height: 100 });
+    back.z = 10;
+    const front = new ex.Actor({ x: 200, y: 100, width: 200, height: 100 });
+    front.z = 20;
+    for (const [name, actor] of [
+      ['back', back],
+      ['front', front]
+    ] as const) {
+      actor.on('pointerenter', () => received.push(`${name} enter`));
+      actor.on('pointerleave', () => received.push(`${name} leave`));
+    }
+    front.on('pointermove', (e) => e.cancel());
+
+    engine.add(back);
+    engine.add(front);
+
+    for (const x of [50, 150, 160, 50, 500]) {
+      executeMouseEvent('pointermove', <any>document, null as any, x, 100);
+      engine.currentScene.update(engine, 0);
+    }
+
+    expect(received).toEqual([
+      // over the back actor only
+      'back enter',
+      // over both: the front actor takes the pointer
+      'front enter',
+      'back leave',
+      // back to the back actor only
+      'front leave',
+      'back enter',
+      // off both
+      'back leave'
+    ]);
+  });
+
   it('can click on screen locked actors', () => {
     const clickSpy = vi.fn();
     const actor1 = new ex.Actor({

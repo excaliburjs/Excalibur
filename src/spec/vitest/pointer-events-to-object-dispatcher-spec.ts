@@ -500,4 +500,126 @@ describe('PointerEventsToObjectDispatcher', () => {
       expect(emitSpy).not.toHaveBeenCalledWith('pointercancel', expect.anything());
     });
   });
+
+  describe('overlapping objects', () => {
+    /**
+     * Two overlapping objects, `top` above `bottom`. `top` cancels the events in `cancelIn`.
+     * Each frame lists which objects the pointer is over and which pointer events happened;
+     * returns the enter and leave events each object received, in order.
+     */
+    function runFrames(
+      cancelIn: string[],
+      frames: { over: ('top' | 'bottom')[]; events: ('down' | 'up' | 'move')[] }[],
+      pointerType = ex.PointerType.Mouse
+    ) {
+      const dispatcher = new PointerEventsToObjectDispatcher();
+      const top = makeTrackedObject();
+      const bottom = makeTrackedObject();
+      const received: string[] = [];
+      for (const [name, obj] of [
+        ['top', top],
+        ['bottom', bottom]
+      ] as const) {
+        dispatcher.addObject(
+          obj,
+          () => false,
+          () => true
+        );
+        for (const type of ['pointerenter', 'pointerleave', 'pointerdown', 'pointermove']) {
+          obj.events.on(type, (evt: ex.PointerEvent) => {
+            if (type === 'pointerenter' || type === 'pointerleave') {
+              received.push(`${name} ${type}`);
+            }
+            if (obj === top && cancelIn.includes(type)) {
+              evt.cancel();
+            }
+          });
+        }
+      }
+      for (const frame of frames) {
+        for (const name of frame.over) {
+          dispatcher.addPointerToObject(name === 'top' ? top : bottom, 0);
+        }
+        const events = frame.events.map((type) => makePointerEvent(type, pointerType));
+        dispatcher.dispatchEvents(
+          makeReceiver({
+            currentFrameDown: events.filter((e) => e.type === 'down'),
+            currentFrameUp: events.filter((e) => e.type === 'up'),
+            currentFrameMove: events.filter((e) => e.type === 'move')
+          }),
+          [top, bottom]
+        );
+        dispatcher.clear();
+      }
+      return received;
+    }
+
+    const move = (...over: ('top' | 'bottom')[]) => ({ over, events: ['move' as const] });
+
+    it('fires pointerenter on an object that cancels the move in its own pointermove handler', () => {
+      expect(runFrames(['pointermove'], [move(), move('top'), move()])).toEqual(['top pointerenter', 'top pointerleave']);
+    });
+
+    it('fires pointerleave on the object below when the object above takes the pointer by cancelling its moves', () => {
+      const received = runFrames(['pointermove'], [move(), move('bottom'), move('bottom', 'top'), move('bottom'), move()]);
+
+      expect(received).toEqual([
+        'bottom pointerenter',
+        // pointer moves onto the top object, which cancels the move
+        'top pointerenter',
+        'bottom pointerleave',
+        // pointer moves back to the bottom object only
+        'top pointerleave',
+        'bottom pointerenter',
+        'bottom pointerleave'
+      ]);
+    });
+
+    it('does not repeat pointerleave on the covered object while the pointer stays over the object above', () => {
+      const still = { over: ['bottom', 'top'] as ('top' | 'bottom')[], events: [] };
+      const received = runFrames(
+        ['pointermove'],
+        [move('bottom'), move('bottom', 'top'), still, move('bottom', 'top'), move('bottom', 'top')]
+      );
+
+      expect(received).toEqual(['bottom pointerenter', 'top pointerenter', 'bottom pointerleave']);
+    });
+
+    it('does not fire pointerleave on an object whose pointerenter the object above cancelled', () => {
+      const received = runFrames(['pointerenter'], [move(), move('bottom', 'top'), move('bottom', 'top'), move()]);
+
+      expect(received).toEqual(['top pointerenter', 'top pointerleave']);
+    });
+
+    it('fires pointerenter on an object whose pointerenter was cancelled once the object above is no longer under the pointer', () => {
+      const received = runFrames(['pointerenter'], [move(), move('bottom', 'top'), move('bottom'), move()]);
+
+      expect(received).toEqual(['top pointerenter', 'top pointerleave', 'bottom pointerenter', 'bottom pointerleave']);
+    });
+
+    it('keeps the object below entered when the object above only cancels pointerenter or pointerdown', () => {
+      const path = [
+        move('bottom'),
+        move('bottom', 'top'),
+        { over: ['bottom', 'top'] as ('top' | 'bottom')[], events: ['down' as const] },
+        move('bottom', 'top'),
+        move('bottom')
+      ];
+      const expected = ['bottom pointerenter', 'top pointerenter', 'top pointerleave'];
+
+      expect(runFrames(['pointerenter'], path)).toEqual(expected);
+      expect(runFrames(['pointerdown'], path)).toEqual(expected);
+      expect(runFrames([], path)).toEqual(expected);
+    });
+
+    it('fires a single pointerleave on a touched object that is covered and then released', () => {
+      const received = runFrames(
+        ['pointermove'],
+        [{ over: ['bottom', 'top'], events: ['down'] }, move('bottom', 'top'), { over: ['bottom', 'top'], events: ['up'] }],
+        ex.PointerType.Touch
+      );
+
+      expect(received).toEqual(['top pointerenter', 'bottom pointerenter', 'bottom pointerleave', 'top pointerleave']);
+    });
+  });
 });
