@@ -13,12 +13,13 @@ export function useDevTool() {
     //
     Object.defineProperty(globalThis, '___EXCALIBUR_DEVTOOL', {
       configurable: true,
+      enumerable: true,
       set(value) {
         setVersion(value.version);
         devtools.current = value;
       },
       get() {
-        return undefined;
+        return devtools?.current;
       }
     });
 
@@ -52,6 +53,7 @@ export function useDevTool() {
     // failures block running the next template.
     try {
       engine.dispose?.();
+      devtools.current = null;
     } catch (e) {
       console.warn('Failed to dispose previous engine', e);
     }
