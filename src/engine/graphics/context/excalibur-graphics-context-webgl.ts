@@ -971,6 +971,13 @@ export class ExcaliburGraphicsContextWebGL implements ExcaliburGraphicsContext {
 
     currentTarget.unbind();
 
+    if (this._msaaTarget) {
+      // bug in postprocess in Chrome/FF (not brave)
+      // MSAA needs to be flattened
+      this._msaaTarget.copyToFramebuffer(this._renderTarget);
+      currentTarget = this._renderTarget;
+    }
+
     // flip flop framebuffers for post processing
     for (let i = 0; i < this._postprocessors.length; i++) {
       const postprocessor = this._postprocessors[i];

@@ -220,6 +220,16 @@ export class Framebuffer {
     gl.copyTexImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 0, 0, this._width, this._height, 0);
   }
 
+  public copyToFramebuffer(dest: Framebuffer): void {
+    const gl = this._gl;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.glFramebuffer);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, dest.glFramebuffer);
+    // multisample resolve needs identical rects, NEAREST, and matching formats
+    gl.blitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
   /**
    * Blits the (resolved) contents 1:1 to the canvas drawing buffer
    */
