@@ -314,7 +314,9 @@ export class MultisampleFramebuffer extends Framebuffer {
     this._renderBuffer = gl.createRenderbuffer()!;
     this._renderFrameBuffer = gl.createFramebuffer()!;
     gl.bindRenderbuffer(gl.RENDERBUFFER, this._renderBuffer);
-    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, this.bufferFormat, this.width, this.height);
+    // Always RGBA8 to match the backing color texture, multisample blits require identical
+    // read/draw formats (the canvas itself may be RGB8 when transparency is off)
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, gl.RGBA8, this.width, this.height);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this._renderFrameBuffer);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this._renderBuffer);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -337,17 +339,8 @@ export class MultisampleFramebuffer extends Framebuffer {
     super.resize(width, height);
     const gl = this._gl;
     gl.bindRenderbuffer(gl.RENDERBUFFER, this._renderBuffer);
-    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, this.bufferFormat, width, height);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, this.samples, gl.RGBA8, width, height);
     gl.bindRenderbuffer(gl.RENDERBUFFER, null);
-  }
-
-  public override blitToScreen(): void {
-    // blit the multisampled renderbuffer straight to the canvas, resolving in a single blit
-    const gl = this._gl;
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this._renderFrameBuffer);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
-    gl.clearBufferfv(gl.COLOR, 0, [0.0, 0.0, 1.0, 1.0]);
-    gl.blitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height, gl.COLOR_BUFFER_BIT, gl.LINEAR);
   }
 
   protected override _resolve(): WebGLFramebuffer {
@@ -355,7 +348,7 @@ export class MultisampleFramebuffer extends Framebuffer {
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this._renderFrameBuffer);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this._textureFramebuffer);
     gl.clearBufferfv(gl.COLOR, 0, [0.0, 0.0, 1.0, 1.0]);
-    gl.blitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height, gl.COLOR_BUFFER_BIT, gl.LINEAR);
+    gl.blitFramebuffer(0, 0, this.width, this.height, 0, 0, this.width, this.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
     return this._textureFramebuffer;
