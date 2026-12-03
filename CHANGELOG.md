@@ -38,6 +38,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Fixed clamped negative yield delays to 0ms
 - Fixed duplicate .start() warnings logging [native code] instead of the generator function source.
 - Fixed issue where `getClosestLineBetween()` (and `Actor.within()`) on edges and polygons could return a line that was not the closest when the closest point was a segment endpoint
+- Fixed `pointerenter` and `pointerleave` on overlapping actors when an actor cancels pointer events (issue #3059): an actor that cancels the move in its own `pointermove` handler now still gets its `pointerenter`, an actor below one that cancels the pointer's moves gets `pointerleave` while it is covered and `pointerenter` when it is uncovered, and an actor whose `pointerenter` was cancelled by an actor above no longer gets an unmatched `pointerleave`
 
 ### Updates
 

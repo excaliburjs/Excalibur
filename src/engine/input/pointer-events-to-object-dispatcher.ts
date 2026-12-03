@@ -77,9 +77,51 @@ export class PointerEventsToObjectDispatcher<TObject extends { events: EventEmit
       if (index > -1) {
         this._proxies.splice(index, 1);
       }
+      this._hovered.delete(proxy);
+      this._covered.delete(proxy);
+      this._blocked.delete(proxy);
       this._proxyPool.return(proxy);
     }
   }
+
+  /**
+   * Pointers each object has received a pointerenter for, without a pointerleave since
+   */
+  private _hovered = new Map<PointerTargetObjectProxy<any>, Set<number>>();
+  /**
+   * Pointers each object is covered from, because an object above it cancelled the pointer's move
+   */
+  private _covered = new Map<PointerTargetObjectProxy<any>, Set<number>>();
+  /**
+   * Pointers each object was about to get a pointerenter for when an object above cancelled the event
+   */
+  private _blocked = new Map<PointerTargetObjectProxy<any>, Set<number>>();
+
+  private _hasPointer(map: Map<PointerTargetObjectProxy<any>, Set<number>>, object: PointerTargetObjectProxy<any>, pointerId: number) {
+    return !!map.get(object)?.has(pointerId);
+  }
+
+  private _setPointer(
+    map: Map<PointerTargetObjectProxy<any>, Set<number>>,
+    object: PointerTargetObjectProxy<any>,
+    pointerId: number,
+    value: boolean
+  ) {
+    let pointers = map.get(object);
+    if (value) {
+      if (!pointers) {
+        pointers = new Set<number>();
+        map.set(object, pointers);
+      }
+      pointers.add(pointerId);
+    } else if (pointers) {
+      pointers.delete(pointerId);
+      if (pointers.size === 0) {
+        map.delete(object);
+      }
+    }
+  }
+
   private _lastFrameObjectToPointers = new Map<PointerTargetObjectProxy<any>, number[]>();
   private _currentFrameObjectToPointers = new Map<PointerTargetObjectProxy<any>, number[]>();
   private _objectCurrentlyUnderPointer(object: PointerTargetObjectProxy<any>, pointerId: number): boolean {
@@ -151,25 +193,71 @@ export class PointerEventsToObjectDispatcher<TObject extends { events: EventEmit
       sortedObjectsProxies = Array.from(unsortedObjectProxies);
     }
 
+    // Events that were not cancelled before dispatch, so a cancel seen during dispatch came from an object above
+    const activeAtStart = new Set<PointerEvent>();
+    for (const events of [receiver.currentFrameDown, receiver.currentFrameUp, receiver.currentFrameMove]) {
+      for (const event of events) {
+        if (event.isActive) {
+          activeAtStart.add(event);
+        }
+      }
+    }
+    // Moves cancelled by an object's pointermove handlers: that object takes the pointer, covering the objects below
+    const coveringMoves = new Set<PointerEvent>();
+    // Pointers that are over an object above the one being dispatched
+    const pointersOverObjectsAbove = new Set<number>();
+
     // Dispatch events in proxy z order
     for (let i = 0; i < sortedObjectsProxies.length; i++) {
       const proxy = sortedObjectsProxies[i];
+      const isTracked = lastFrameEntities.has(proxy) || currentFrameEntities.has(proxy);
+      // The events still active when this object's turn comes, before it or its nested objects can cancel them
+      let activeForObject: Set<PointerEvent> | undefined;
+      if (isTracked) {
+        activeForObject = new Set<PointerEvent>();
+        for (const event of activeAtStart) {
+          if (event.isActive) {
+            activeForObject.add(event);
+          }
+        }
+      }
       if (hasNestedEvents(proxy.object)) {
         proxy.object._dispatchPointerEvents(receiver);
       }
-      if (lastFrameEntities.has(proxy) || currentFrameEntities.has(proxy)) {
+      if (isTracked && activeForObject) {
         lastDownPerPointer = this._processDownAndEmit(receiver, proxy);
 
         lastUpPerPointer = this._processUpAndEmit(receiver, proxy);
 
         lastMovePerPointer = this._processMoveAndEmit(receiver, proxy);
 
+        for (const event of receiver.currentFrameMove) {
+          if (activeForObject.has(event) && !event.isActive) {
+            coveringMoves.add(event);
+          }
+        }
+
         const lastUpDownMoveEvents = [...lastMovePerPointer.values(), ...lastDownPerPointer.values(), ...lastUpPerPointer.values()];
-        this._processEnterLeaveAndEmit(receiver, proxy, lastUpDownMoveEvents);
+        this._processEnterLeaveAndEmit(
+          receiver,
+          proxy,
+          lastUpDownMoveEvents,
+          activeAtStart,
+          activeForObject,
+          coveringMoves,
+          pointersOverObjectsAbove
+        );
 
         this._processCancelAndEmit(receiver, proxy);
 
         this._processWheelAndEmit(receiver, proxy);
+
+        const pointersOverProxy = this._currentFrameObjectToPointers.get(proxy);
+        if (pointersOverProxy && proxy.active()) {
+          for (const pointerId of pointersOverProxy) {
+            pointersOverObjectsAbove.add(pointerId);
+          }
+        }
       }
     }
   }
@@ -251,40 +339,105 @@ export class PointerEventsToObjectDispatcher<TObject extends { events: EventEmit
     return lastMovePerPointer;
   }
 
+  private _emitEnter(receiver: PointerEventReceiver, object: PointerTargetObjectProxy<any>, event: PointerEvent) {
+    this._setPointer(this._hovered, object, event.pointerId, true);
+    object.events.emit('pointerenter', event as any);
+    if (receiver.isDragging(event.pointerId)) {
+      object.events.emit('pointerdragenter', event as any);
+    }
+  }
+
+  private _emitLeave(receiver: PointerEventReceiver, object: PointerTargetObjectProxy<any>, event: PointerEvent) {
+    this._setPointer(this._hovered, object, event.pointerId, false);
+    object.events.emit('pointerleave', event as any);
+    if (receiver.isDragging(event.pointerId)) {
+      object.events.emit('pointerdragleave', event as any);
+    }
+  }
+
   private _processEnterLeaveAndEmit(
     receiver: PointerEventReceiver,
     object: PointerTargetObjectProxy<any>,
-    lastUpDownMoveEvents: PointerEvent[]
+    lastUpDownMoveEvents: PointerEvent[],
+    activeAtStart: Set<PointerEvent>,
+    activeForObject: Set<PointerEvent>,
+    coveringMoves: Set<PointerEvent>,
+    pointersOverObjectsAbove: Set<number>
   ) {
     // up, down, and move are considered for enter and leave
     for (const event of lastUpDownMoveEvents) {
-      const isActive = event.isActive && object.active();
+      const pointerId = event.pointerId;
+      // Use whether the event was active when this object's turn came, so the object cancelling the event in
+      // its own handlers (to stop it reaching the objects below) does not also suppress its own enter or leave
+      const isActive = activeForObject.has(event) && object.active();
+      const cancelledAbove = activeAtStart.has(event) && !activeForObject.has(event) && object.active();
       const isTouchOrPenEvent = event.pointerType === PointerType.Pen || event.pointerType === PointerType.Touch;
-      // enter
-      if (
-        isActive &&
-        // enter can happen on move
-        (this._entered(object, event.pointerId) ||
-          // or enter can happen on pointer down
-          (isTouchOrPenEvent && event.type === 'down' && this._objectCurrentlyUnderPointer(object, event.pointerId)))
-      ) {
-        object.events.emit('pointerenter', event as any);
-        if (receiver.isDragging(event.pointerId)) {
-          object.events.emit('pointerdragenter', event as any);
+      const underPointer = this._objectCurrentlyUnderPointer(object, pointerId);
+      const pointerEnded = !underPointer || (isTouchOrPenEvent && event.type === 'up');
+
+      // An object above cancelled this pointer's move in its pointermove handlers, so it has the pointer
+      // and this object does not
+      if (underPointer && coveringMoves.has(event) && cancelledAbove) {
+        this._setPointer(this._blocked, object, pointerId, false);
+        if (!this._hasPointer(this._covered, object, pointerId)) {
+          this._setPointer(this._covered, object, pointerId, true);
+          if (this._hasPointer(this._hovered, object, pointerId)) {
+            this._emitLeave(receiver, object, event);
+            break;
+          }
         }
+        continue;
+      }
+
+      if (this._hasPointer(this._covered, object, pointerId)) {
+        if (pointerEnded) {
+          // The pointer left while this object was covered; it already got its leave, or never got an enter
+          this._setPointer(this._covered, object, pointerId, false);
+        } else if (isActive && event.type === 'move') {
+          // Nothing above takes this pointer's moves anymore, so the pointer is over this object again
+          this._setPointer(this._covered, object, pointerId, false);
+          this._emitEnter(receiver, object, event);
+          break;
+        }
+        continue;
+      }
+
+      if (this._hasPointer(this._blocked, object, pointerId)) {
+        if (pointerEnded) {
+          // This object's enter was cancelled by an object above, so it gets no leave for it either
+          this._setPointer(this._blocked, object, pointerId, false);
+        } else if (isActive && event.type === 'move' && !pointersOverObjectsAbove.has(pointerId)) {
+          // The object that cancelled the enter is no longer under the pointer, so this one is entered now
+          this._setPointer(this._blocked, object, pointerId, false);
+          this._emitEnter(receiver, object, event);
+          break;
+        }
+        continue;
+      }
+
+      const entering =
+        // enter can happen on move
+        this._entered(object, pointerId) ||
+        // or enter can happen on pointer down
+        (isTouchOrPenEvent && event.type === 'down' && underPointer);
+
+      // enter
+      if (isActive && entering) {
+        this._emitEnter(receiver, object, event);
         break;
+      }
+      if (cancelledAbove && entering) {
+        this._setPointer(this._blocked, object, pointerId, true);
+        continue;
       }
       if (
         isActive &&
         // leave can happen on move
-        (this._left(object, event.pointerId) ||
+        (this._left(object, pointerId) ||
           // or leave can happen on pointer up
-          (isTouchOrPenEvent && event.type === 'up' && this._objectCurrentlyUnderPointer(object, event.pointerId)))
+          (isTouchOrPenEvent && event.type === 'up' && underPointer))
       ) {
-        object.events.emit('pointerleave', event as any);
-        if (receiver.isDragging(event.pointerId)) {
-          object.events.emit('pointerdragleave', event as any);
-        }
+        this._emitLeave(receiver, object, event);
         break;
       }
     }
@@ -294,9 +447,12 @@ export class PointerEventsToObjectDispatcher<TObject extends { events: EventEmit
     // cancel
     for (const event of receiver.currentFrameCancel) {
       if (event.isActive && object.active() && this._objectCurrentlyUnderPointer(object, event.pointerId)) {
-        object.events.emit('pointerleave', event as any);
-        if (receiver.isDragging(event.pointerId)) {
-          object.events.emit('pointerdragleave', event as any);
+        if (this._hasPointer(this._covered, object, event.pointerId) || this._hasPointer(this._blocked, object, event.pointerId)) {
+          // a covered object already got its leave, and a blocked one never got an enter
+          this._setPointer(this._covered, object, event.pointerId, false);
+          this._setPointer(this._blocked, object, event.pointerId, false);
+        } else {
+          this._emitLeave(receiver, object, event);
         }
         if (receiver.isDragEnd(event.pointerId)) {
           object.events.emit('pointerdragend', event as any);
