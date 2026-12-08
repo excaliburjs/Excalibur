@@ -194,6 +194,11 @@ export class CircleCollider extends Collider {
           positiveToi.push(toi2);
         }
 
+        // both intersections are behind the ray
+        if (positiveToi.length === 0) {
+          return null;
+        }
+
         const minToi = Math.min(...positiveToi);
         if (minToi <= max) {
           const point = ray.getPoint(minToi);

@@ -23,6 +23,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ### Fixed
+- Fixed `CircleCollider.rayCast()` returning a hit at `Infinity` distance for a circle entirely behind the ray when no `max` is passed (issue #3895)
 - Fixed issue where MSAA + Postprocess would cause the screen to turn blue on Chrome/FF not Brave. MSAA needs to be flattend.
 - Fixed `ex.inverseLerpVector` and `ex.remapVector` returning `NaN` when the vectors are on a horizontal or vertical line (issue #3943)
 - Fixed `Screen` leaving the host page unable to scroll: the screen modes that fit the canvas to the window (`FillScreen`, `FitScreen`, `FitScreenAndFill`, `FitScreenAndZoom`) set `body.style.margin` and `body.style.overflow` and never put them back. `Screen.dispose()` now restores what the page had.
