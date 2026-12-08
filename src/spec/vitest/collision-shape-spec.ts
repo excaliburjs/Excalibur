@@ -213,6 +213,17 @@ describe('Collision Shape', () => {
       expect(point.y).toBe(0);
     });
 
+    it('does not hit a circle entirely behind the ray', () => {
+      const circle = new ex.CircleCollider({
+        offset: ex.vec(-10, 0),
+        radius: 1
+      });
+      const ray = new ex.Ray(ex.vec(0, 0), ex.Vector.Right.clone());
+
+      expect(circle.rayCast(ray)).toBe(null);
+      expect(circle.rayCast(ray, 100)).toBe(null);
+    });
+
     it('can be raycast at a tangent', () => {
       const circle = new ex.CircleCollider({
         offset: ex.vec(10, -5),
