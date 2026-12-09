@@ -1418,6 +1418,37 @@ describe('Action', () => {
       expect(actor.angularVelocity).toBe(0);
     });
 
+    it('can be rotated to a negative angle at a speed via Clockwise', () => {
+      // 270 degrees to -135 degrees (same as 225 degrees) clockwise is a 315 degree turn
+      actor.rotation = (3 * Math.PI) / 2;
+
+      actor.actions.rotateTo((-3 * Math.PI) / 4, Math.PI / 2, ex.RotationType.Clockwise);
+
+      scene.update(engine, 3000);
+      expect(actor.rotation).toBeCloseTo(Math.PI);
+
+      scene.update(engine, 1000);
+      expect(actor.rotation).toBeCloseTo((5 * Math.PI) / 4);
+      expect(actor.angularVelocity).toBe(0);
+    });
+
+    it('(with options) can be rotated to a negative angle via ShortestPath', () => {
+      // 270 degrees to -135 degrees (same as 225 degrees) is a 45 degree counterclockwise turn
+      actor.rotation = (3 * Math.PI) / 2;
+
+      actor.actions.rotateTo({ angle: (-3 * Math.PI) / 4, duration: 1000 });
+
+      scene.update(engine, 500);
+      expect(actor.rotation).toBeCloseTo((11 * Math.PI) / 8);
+
+      scene.update(engine, 500);
+      expect(actor.rotation).toBeCloseTo((5 * Math.PI) / 4);
+
+      scene.update(engine, 500);
+      expect(actor.rotation).toBeCloseTo((5 * Math.PI) / 4);
+      expect(actor.angularVelocity).toBe(0);
+    });
+
     it('can be stopped', () => {
       expect(actor.rotation).toBe(0);
 

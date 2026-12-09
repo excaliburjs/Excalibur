@@ -38,6 +38,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Fixed clamped negative yield delays to 0ms
 - Fixed duplicate .start() warnings logging [native code] instead of the generator function source.
 - Fixed issue where `getClosestLineBetween()` (and `Actor.within()`) on edges and polygons could return a line that was not the closest when the closest point was a segment endpoint
+- Fixed `ex.lerpAngle` and `actions.rotateTo(...)` turning the wrong way, then jumping to the target at the end, when the target angle was negative or larger than `2 * Math.PI`, for example an angle from `Math.atan2` (issue #3967)
 
 ### Updates
 
