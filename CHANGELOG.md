@@ -38,6 +38,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Fixed clamped negative yield delays to 0ms
 - Fixed duplicate .start() warnings logging [native code] instead of the generator function source.
 - Fixed issue where `getClosestLineBetween()` (and `Actor.within()`) on edges and polygons could return a line that was not the closest when the closest point was a segment endpoint
+- Fixed `PolygonCollider.contains` returning false for points level with a vertex, for example the center of a diamond (issue #3966)
 
 ### Updates
 
