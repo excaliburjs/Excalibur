@@ -786,6 +786,36 @@ describe('Collision Shape', () => {
       expect(polyA.contains(pointOutside)).toBe(false);
     });
 
+    it('should detect contained points level with a vertex', () => {
+      const diamond = new ex.PolygonCollider({
+        points: [ex.vec(0, -10), ex.vec(10, 0), ex.vec(0, 10), ex.vec(-10, 0)]
+      });
+
+      expect(diamond.contains(ex.vec(0, 0))).toBe(true);
+      expect(diamond.contains(ex.vec(-5, 0))).toBe(true);
+      expect(diamond.contains(ex.vec(15, 0))).toBe(false);
+    });
+
+    it('should detect contained points level with hexagon vertices', () => {
+      const hexagon = new ex.PolygonCollider({
+        points: [ex.vec(8, -5), ex.vec(8, 5), ex.vec(0, 10), ex.vec(-8, 5), ex.vec(-8, -5), ex.vec(0, -10)]
+      });
+
+      expect(hexagon.contains(ex.vec(0, 5))).toBe(true);
+      expect(hexagon.contains(ex.vec(0, -5))).toBe(true);
+    });
+
+    it('should detect points on every side of a box as contained', () => {
+      const box = new ex.PolygonCollider({
+        points: [ex.vec(-5, -5), ex.vec(5, -5), ex.vec(5, 5), ex.vec(-5, 5)]
+      });
+
+      expect(box.contains(ex.vec(-5, 0))).toBe(true);
+      expect(box.contains(ex.vec(5, 0))).toBe(true);
+      expect(box.contains(ex.vec(0, -5))).toBe(true);
+      expect(box.contains(ex.vec(0, 5))).toBe(true);
+    });
+
     it('can calculate the closest face to a point', () => {
       const polyA = new ex.PolygonCollider({
         offset: ex.Vector.Zero.clone(),

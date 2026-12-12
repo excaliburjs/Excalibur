@@ -580,24 +580,29 @@ export class PolygonCollider extends Collider {
    * Tests if a point is contained in this collider in world space
    */
   public contains(point: Vector): boolean {
-    // Always cast to the right, as long as we cast in a consistent fixed direction we
-    // will be fine
     const localPoint = this.transform.applyInverse(point);
-    const testRay = new Ray(localPoint, new Vector(1, 0));
-
-    let intersectCount = 0;
-    const sides = this.getLocalSides();
-    for (let sideIndex = 0; sideIndex < sides.length; sideIndex++) {
-      const side = sides[sideIndex];
-      if (testRay.intersect(side) >= 0) {
-        intersectCount++;
+    let inside = false;
+    for (const side of this.getLocalSides()) {
+      const begin = side.begin;
+      const end = side.end;
+      const cross = (localPoint.x - begin.x) * (end.y - begin.y) - (localPoint.y - begin.y) * (end.x - begin.x);
+      if (
+        cross === 0 &&
+        localPoint.x >= Math.min(begin.x, end.x) &&
+        localPoint.x <= Math.max(begin.x, end.x) &&
+        localPoint.y >= Math.min(begin.y, end.y) &&
+        localPoint.y <= Math.max(begin.y, end.y)
+      ) {
+        return true;
+      }
+      if (begin.y > localPoint.y !== end.y > localPoint.y) {
+        const intersectX = begin.x + ((localPoint.y - begin.y) * (end.x - begin.x)) / (end.y - begin.y);
+        if (localPoint.x < intersectX) {
+          inside = !inside;
+        }
       }
     }
-
-    if (intersectCount % 2 === 0) {
-      return false;
-    }
-    return true;
+    return inside;
   }
 
   public getClosestLineBetween(collider: Collider): LineSegment {
