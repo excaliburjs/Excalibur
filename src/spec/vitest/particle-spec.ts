@@ -434,4 +434,49 @@ describe('A particle', () => {
     const allActive = new Set(secondBatch);
     expect(allActive.size).toBe(secondBatch.length);
   });
+
+  it('respects an explicit maxAngle of 0 instead of spraying in every direction', () => {
+    const emitter = new ex.ParticleEmitter({
+      particle: {
+        transform: ex.ParticleTransform.Local,
+        minSpeed: 100,
+        maxSpeed: 100,
+        minAngle: 0,
+        maxAngle: 0
+      },
+      pos: new ex.Vector(0, 0),
+      isEmitting: false,
+      emitterType: ex.EmitterType.Rectangle,
+      random: new ex.Random(1337)
+    });
+    engine.add(emitter);
+    emitter.emitParticles(10);
+    const particles = [...emitter.children] as ex.Particle[];
+    expect(particles.length).toBe(10);
+    for (const p of particles) {
+      expect(p.motion.vel.x).toBeCloseTo(100);
+      expect(p.motion.vel.y).toBeCloseTo(0);
+    }
+  });
+
+  it('respects an explicit minSize of 0', () => {
+    const emitter = new ex.ParticleEmitter({
+      particle: {
+        transform: ex.ParticleTransform.Local,
+        minSize: 0,
+        maxSize: 2
+      },
+      pos: new ex.Vector(0, 0),
+      isEmitting: false,
+      random: new ex.Random(1337)
+    });
+    engine.add(emitter);
+    emitter.emitParticles(10);
+    const particles = [...emitter.children] as ex.Particle[];
+    expect(particles.length).toBe(10);
+    for (const p of particles) {
+      expect(p.size).toBeGreaterThanOrEqual(0);
+      expect(p.size).toBeLessThan(2);
+    }
+  });
 });

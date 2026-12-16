@@ -165,7 +165,7 @@ export class GpuParticleRenderer {
     const endIndex = particleCount * this._numInputFloats + startIndex;
     let countParticle = 0;
     for (let i = startIndex; i < endIndex; i += this._numInputFloats) {
-      let angle = this._random.floating(this.particle.minAngle || 0, this.particle.maxAngle || TwoPI);
+      let angle = this._random.floating(this.particle.minAngle ?? 0, this.particle.maxAngle ?? TwoPI);
       angle +=
         this.particle.transform === ParticleTransform.Local ? this.emitter.transform.rotation : this.emitter.transform.globalRotation;
       const speedX = this._random.floating(this.particle.minSpeed || 0, this.particle.maxSpeed || 0);
