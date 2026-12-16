@@ -7,7 +7,7 @@ import type { CollisionContact } from '../detection/collision-contact';
 import { Projection } from '../../math/projection';
 import { LineSegment } from '../../math/line-segment';
 import { Vector, vec } from '../../math/vector';
-import { Ray } from '../../math/ray';
+import type { Ray } from '../../math/ray';
 import { ClosestLineJumpTable } from './closest-line-jump-table';
 import { Collider } from './collider';
 import type { ExcaliburGraphicsContext } from '../..';
@@ -583,13 +583,18 @@ export class PolygonCollider extends Collider {
     // Always cast to the right, as long as we cast in a consistent fixed direction we
     // will be fine
     const localPoint = this.transform.applyInverse(point);
-    const testRay = new Ray(localPoint, new Vector(1, 0));
 
     let intersectCount = 0;
     const sides = this.getLocalSides();
     for (let sideIndex = 0; sideIndex < sides.length; sideIndex++) {
       const side = sides[sideIndex];
-      if (testRay.intersect(side) >= 0) {
+      if (side.hasPoint(localPoint)) {
+        return true;
+      }
+      if (
+        side.begin.y > localPoint.y !== side.end.y > localPoint.y &&
+        localPoint.x < side.begin.x + ((localPoint.y - side.begin.y) * (side.end.x - side.begin.x)) / (side.end.y - side.begin.y)
+      ) {
         intersectCount++;
       }
     }

@@ -23,6 +23,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ### Fixed
+- Fixed `PolygonCollider.contains` returning `false` for points level with a vertex, such as the center of a diamond, and for points on the left side of a polygon (issue #3966)
 - Fixed issue where MSAA + Postprocess would cause the screen to turn blue on Chrome/FF not Brave. MSAA needs to be flattend.
 - Fixed `ex.inverseLerpVector` and `ex.remapVector` returning `NaN` when the vectors are on a horizontal or vertical line (issue #3943)
 - Fixed `Screen` leaving the host page unable to scroll: the screen modes that fit the canvas to the window (`FillScreen`, `FitScreen`, `FitScreenAndFill`, `FitScreenAndZoom`) set `body.style.margin` and `body.style.overflow` and never put them back. `Screen.dispose()` now restores what the page had.
