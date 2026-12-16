@@ -24,6 +24,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 - Fixed `CircleCollider.rayCast()` returning a hit at `Infinity` distance for a circle entirely behind the ray when no `max` is passed (issue #3895)
+- Fixed `PolygonCollider.contains` returning `false` for points level with a vertex, such as the center of a diamond, and for points on the left side of a polygon (issue #3966)
 - Fixed issue where MSAA + Postprocess would cause the screen to turn blue on Chrome/FF not Brave. MSAA needs to be flattend.
 - Fixed `ex.inverseLerpVector` and `ex.remapVector` returning `NaN` when the vectors are on a horizontal or vertical line (issue #3943)
 - Fixed `Screen` leaving the host page unable to scroll: the screen modes that fit the canvas to the window (`FillScreen`, `FitScreen`, `FitScreenAndFill`, `FitScreenAndZoom`) set `body.style.margin` and `body.style.overflow` and never put them back. `Screen.dispose()` now restores what the page had.
@@ -39,6 +40,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Fixed clamped negative yield delays to 0ms
 - Fixed duplicate .start() warnings logging [native code] instead of the generator function source.
 - Fixed issue where `getClosestLineBetween()` (and `Actor.within()`) on edges and polygons could return a line that was not the closest when the closest point was a segment endpoint
+- Fixed `ParticleEmitter` and `GpuParticleEmitter` ignoring an explicit `maxAngle: 0`, which sprayed particles over the full circle, and `ParticleEmitter` ignoring an explicit `minSize: 0` or `maxSize: 0`, which fell back to a size of 5 (issue #3973)
 
 ### Updates
 
