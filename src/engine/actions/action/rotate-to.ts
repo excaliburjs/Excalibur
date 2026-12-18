@@ -4,7 +4,7 @@ import { RotationType } from '../../math';
 import { TransformComponent } from '../../entity-component-system/components/transform-component';
 import { MotionComponent } from '../../entity-component-system/components/motion-component';
 import type { Entity } from '../../entity-component-system/entity';
-import { clamp, TwoPI } from '../../math/util';
+import { canonicalizeAngle, clamp, TwoPI } from '../../math/util';
 import { lerpAngle, remap } from '../../math';
 
 export interface RotateToOptions {
@@ -122,7 +122,8 @@ export class RotateTo implements Action {
       this._started = true;
       this._start = this._tx.rotation;
       this._currentNonCannonAngle = this._tx.rotation;
-      const distance1 = Math.abs(this._end - this._start);
+      // Wrap the difference into [0, 2PI) so any angles work, like negative ones from Math.atan2
+      const distance1 = Math.abs(this._end - this._start) % TwoPI;
       const distance2 = TwoPI - distance1;
       if (distance1 > distance2) {
         this._shortDistance = distance2;
@@ -132,7 +133,7 @@ export class RotateTo implements Action {
         this._longDistance = distance2;
       }
 
-      this._shortestPathIsPositive = (this._start - this._end + TwoPI) % TwoPI >= Math.PI;
+      this._shortestPathIsPositive = canonicalizeAngle(this._start - this._end) >= Math.PI;
 
       switch (this._rotationType) {
         case RotationType.ShortestPath:
