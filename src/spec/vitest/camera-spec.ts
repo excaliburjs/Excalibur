@@ -270,6 +270,26 @@ describe('A camera', () => {
     expect((Camera as any)._isZooming).toBe(true);
   });
 
+  it('can zoom over time with an easing function', () => {
+    Camera.zoomOverTime(2, 1000, ex.linear);
+
+    Camera.update(engine, 250);
+    Camera.update(engine, 250);
+
+    expect(Camera.zoom).toBeCloseTo(1.25);
+  });
+
+  it('keeps the easing of a move when zooming over time', () => {
+    Camera.pos = ex.vec(0, 0);
+    Camera.move(ex.vec(100, 0), 1000, ex.linear);
+    Camera.zoomOverTime(2, 1000);
+
+    Camera.update(engine, 250);
+    Camera.update(engine, 250);
+
+    expect(Camera.pos.x).toBeCloseTo(25);
+  });
+
   it('can use built-in locked camera strategy', () => {
     engine.currentScene.camera = new ex.Camera();
     const actor = new ex.Actor();
