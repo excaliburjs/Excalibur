@@ -217,6 +217,25 @@ function runBoundingBoxTests(creationType: string, createBoundingBox: Function) 
       expect(newBB.bottom).toBeCloseTo(dim);
     });
 
+    it('scales around the origin by default', () => {
+      const scaled = new ex.BoundingBox(10, 20, 30, 40).scale(ex.vec(2, 3));
+
+      expect(scaled).toEqual(new ex.BoundingBox(20, 60, 60, 120));
+    });
+
+    it('scales around a point', () => {
+      const box = new ex.BoundingBox(0, 0, 10, 10);
+
+      expect(box.scale(ex.vec(2, 2), box.center)).toEqual(new ex.BoundingBox(-5, -5, 15, 15));
+      expect(box.scale(ex.vec(2, 3), ex.vec(10, 0))).toEqual(new ex.BoundingBox(-10, 0, 10, 30));
+    });
+
+    it('does not move when scaled by 1 around a point', () => {
+      const box = new ex.BoundingBox(0, 0, 10, 10);
+
+      expect(box.scale(ex.vec(1, 1), ex.vec(100, 50))).toEqual(box);
+    });
+
     describe('when in full containment', () => {
       it('closest right', () => {
         const bb = new ex.BoundingBox(0, 0, 50, 50);
