@@ -141,6 +141,37 @@ describe('A TransformComponent', () => {
     expect(childTx.rotation).toBeCloseTo(Math.PI); // Math.PI + Math.PI = 2PI = 0 global
   });
 
+  it('can set a child global rotation when the parent rotation is not PI', () => {
+    const parent = new ex.Entity([new ex.TransformComponent()]);
+    const child = new ex.Entity([new ex.TransformComponent()]);
+    parent.addChild(child);
+
+    const parentTx = parent.get(ex.TransformComponent);
+    const childTx = child.get(ex.TransformComponent);
+
+    parentTx.rotation = Math.PI / 4;
+    childTx.globalRotation = Math.PI / 2;
+
+    expect(childTx.rotation).toBeCloseTo(Math.PI / 4);
+    expect(childTx.globalRotation).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('can set a child global rotation when the parent is rotated and mirrored', () => {
+    const parent = new ex.Entity([new ex.TransformComponent()]);
+    const child = new ex.Entity([new ex.TransformComponent()]);
+    parent.addChild(child);
+
+    const parentTx = parent.get(ex.TransformComponent);
+    const childTx = child.get(ex.TransformComponent);
+
+    parentTx.scale = ex.vec(-1, 1);
+    parentTx.rotation = Math.PI / 4;
+    childTx.globalRotation = Math.PI / 2;
+
+    expect(childTx.rotation).toBeCloseTo((7 * Math.PI) / 4); // a mirrored child turns the other way
+    expect(childTx.globalRotation).toBeCloseTo(Math.PI / 2);
+  });
+
   it('can have parent/child relationships with z', () => {
     const parent = new ex.Entity([new ex.TransformComponent()]);
     const child = new ex.Entity([new ex.TransformComponent()]);
