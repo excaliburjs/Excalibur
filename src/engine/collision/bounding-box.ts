@@ -187,13 +187,17 @@ export class BoundingBox {
   }
 
   /**
-   * Scale a bounding box by a scale factor, optionally provide a point
+   * Scales a bounding box by a scale factor around a point, if no point is specified (0, 0) is used by default.
    * @param scale
    * @param point
    */
   public scale(scale: Vector, point: Vector = Vector.Zero): BoundingBox {
-    const shifted = this.translate(point);
-    return new BoundingBox(shifted.left * scale.x, shifted.top * scale.y, shifted.right * scale.x, shifted.bottom * scale.y);
+    return new BoundingBox(
+      point.x + (this.left - point.x) * scale.x,
+      point.y + (this.top - point.y) * scale.y,
+      point.x + (this.right - point.x) * scale.x,
+      point.y + (this.bottom - point.y) * scale.y
+    );
   }
 
   /**
