@@ -1,0 +1,37 @@
+---
+title: Build a Tilemap - A Complete Example
+slug: /tilemap-walkthrough
+section: Tutorials
+---
+
+import walkthrough from '!!raw-loader!./code/tilemap-walkthrough.ts';
+
+Let's put the main ideas from this series together in a small, playable top-down world. We'll create a tilemap, draw grass, a path, and a pond, make the pond solid, then add a player who can walk around and inspect tiles.
+
+The live example is embedded below. Use **WASD** to move the player and click a tile to see its coordinates and terrain in the browser console.
+
+<PlaygroundEmbed code={walkthrough} />
+
+## How the example works
+
+### 1. Create a grid
+
+The map uses 12 columns and 8 rows of 32-pixel tiles. The `pos` sets the top-left corner of the map in the scene.
+
+### 2. Fill tiles with graphics and data
+
+Each tile starts as grass. Tiles in one row and one column become a dirt path; a small group becomes a pond. The same `Rectangle` graphics are reused, and each tile stores its terrain type in `tile.data`.
+
+### 3. Make the pond solid
+
+Setting `tile.isSolid = true` makes the pond block the player. Excalibur builds the tilemap's collision geometry from its solid tiles.
+
+### 4. Add a player
+
+The player is an Actor, not a tile. Its velocity follows the WASD keys, and its collider prevents it from moving through the pond.
+
+### 5. Pick a tile
+
+On pointer down, the example asks the tilemap which tile is under the pointer, then reads that tile's coordinates and terrain data.
+
+This is a deliberately small example. You can extend it with sprite sheets, more tile types, separate visual layers, custom colliders, or gameplay actions triggered by selected tiles.

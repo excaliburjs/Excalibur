@@ -1,0 +1,66 @@
+---
+title: Create an Orthogonal Tilemap
+slug: /create-orthogonal-tilemap
+section: Tutorials
+---
+
+Let's start by creating a standard orthogonal tilemap, which uses a rectangular grid for platformers and top-down games.
+
+## Create the tilemap
+
+```typescript
+const tilemap = new ex.TileMap({
+  pos: ex.vec(100, 100),
+  columns: 10,
+  rows: 8,
+  tileWidth: 32,
+  tileHeight: 32
+});
+
+game.currentScene.add(tilemap);
+```
+
+`pos` is the world position of the top-left corner. The tile dimensions control both grid spacing and default collision geometry.
+
+## Access tiles
+
+```typescript
+const firstTile = tilemap.getTile(0, 0);
+
+const lastTile = tilemap.getTile(
+  tilemap.columns - 1,
+  tilemap.rows - 1
+);
+
+for (const tile of tilemap.tiles) {
+  console.log(tile.x, tile.y);
+}
+```
+
+Use `getTile()` for `(x, y)` lookup and `tiles` when iterating over the complete map.
+
+## Find a tile at a position
+
+```typescript
+game.input.pointers.primary.on('move', (event) => {
+  const tile = tilemap.getTileByPoint(event.worldPos);
+
+  if (tile) {
+    console.log(`Tile ${tile.x}, ${tile.y}`);
+  }
+});
+```
+
+Pointer coordinates must be used consistently. Excalibur pointer events expose world and screen positions through `worldPos` and `screenPos`.
+
+## Inspect tile bounds
+
+```typescript
+for (const tile of tilemap.tiles) {
+  console.log(tile.pos, tile.center, tile.bounds);
+}
+```
+
+`Tile.pos` is the top-left position and `Tile.center` is the center of the tile in world space.
+
+At this point, the tilemap grid exists but the tiles have no graphics. Continue with [Adding Graphics to Tiles](/docs/tilemap-graphics).

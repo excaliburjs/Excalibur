@@ -1,0 +1,82 @@
+---
+title: Using Tiled with Excalibur
+slug: /tilemap-tiled
+section: Tutorials
+---
+
+The Tiled plugin loads editor-authored maps and converts them into Excalibur objects.
+
+## Install
+
+```sh
+npm install --save-exact @excaliburjs/plugin-tiled
+```
+
+## Load a map
+
+```typescript
+import * as ex from 'excalibur';
+import * as tiled from '@excaliburjs/plugin-tiled';
+
+const game = new ex.Engine({
+  width: 800,
+  height: 600
+});
+
+const map = new tiled.TiledResource('/maps/level.tmx');
+const loader = new ex.Loader([map]);
+
+await game.start(loader);
+map.addToScene(game.currentScene);
+```
+
+For this tutorial, use an orthogonal map orientation in Tiled.
+
+## Tile layers
+
+Each Tiled tile layer is converted to an Excalibur tilemap. Set the Tiled custom property `zindex` to a number when the layer requires an explicit drawing order.
+
+## Solid layers
+
+Set `solid = true` on a Tiled tile layer to make non-empty tiles solid.
+
+Tileset colliders can provide custom collision shapes. Custom tile colliders require the containing layer to be marked solid.
+
+## Find a tile
+
+```typescript
+const result = map.getTileByPoint('ground', ex.vec(200, 100));
+
+console.log(result?.tiledTile);
+console.log(result?.exTile);
+```
+
+Coordinate lookup is also available with integer tile coordinates:
+
+```typescript
+const result = map.getTileByCoordinate('ground', 0, 2);
+```
+
+## Object layers
+
+Tiled object layers can be queried through the loaded resource:
+
+```typescript
+const objectLayers = map.getObjectLayers();
+```
+
+The plugin can also construct Actors from objects when Excalibur wiring is enabled.
+
+## Custom properties
+
+The plugin exposes both raw Tiled data and Excalibur-friendly abstractions. This lets you preserve map editor metadata and use it to configure gameplay behavior.
+
+The plugin is strict by default. Set `strict: false` if you need its best-effort behavior for an older or partially valid map:
+
+```typescript
+const map = new tiled.TiledResource('/maps/level.tmx', {
+  strict: false
+});
+```
+
+For complete plugin behavior, consult the [Tiled plugin guide](/docs/tiled-plugin).

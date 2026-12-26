@@ -1,0 +1,58 @@
+---
+title: Interacting with Tiles
+slug: /interact-with-tiles
+section: Tutorials
+---
+
+Tiles support pointer events and can be discovered from pointer positions.
+
+## Listen to one tile
+
+```typescript
+const tile = tilemap.getTile(3, 2);
+
+tile?.on('pointerdown', (event) => {
+  console.log('Clicked tile', tile.x, tile.y);
+});
+
+tile?.on('pointerenter', () => {
+  tile.clearGraphics();
+  tile.addGraphic(highlightSprite);
+});
+
+tile?.on('pointerleave', () => {
+  tile.clearGraphics();
+  tile.addGraphic(normalSprite);
+});
+```
+
+Supported tile pointer events include `pointerenter`, `pointerleave`, `pointerdown`, `pointerup`, `pointermove`, and `pointercancel`.
+
+## Pick a tile from the pointer
+
+```typescript
+game.input.pointers.primary.on('down', (event) => {
+  const tile = tilemap.getTileByPoint(event.worldPos);
+
+  if (!tile) {
+    return;
+  }
+
+  const terrain = tile.data.get('terrain');
+  console.log(`Selected ${tile.x}, ${tile.y}: ${terrain}`);
+});
+```
+
+Use `worldPos` for tilemaps in world coordinates. Use `screenPos` only when working with a tilemap configured on the screen coordinate plane.
+
+## Store gameplay metadata
+
+```typescript
+for (const tile of tilemap.tiles) {
+  tile.data.set('harvestable', tile.x % 3 === 0);
+  tile.data.set('resource', 'ore');
+}
+```
+
+Metadata makes picking a tile useful in turn-based, strategy, harvest, puzzle, and adventure games.
+

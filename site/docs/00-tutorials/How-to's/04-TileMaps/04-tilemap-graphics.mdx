@@ -1,0 +1,77 @@
+---
+title: Adding Graphics to Tiles
+slug: /tilemap-graphics
+section: Tutorials
+---
+
+Load a sprite sheet, select a sprite for each tile, and attach it to the tile.
+
+## Load a sprite sheet
+
+```typescript
+const image = new ex.ImageSource('/images/tiles.png');
+await image.load();
+
+const spriteSheet = ex.SpriteSheet.fromImageSource({
+  image,
+  grid: {
+    rows: 4,
+    columns: 8,
+    spriteWidth: 16,
+    spriteHeight: 16
+  }
+});
+
+const grass = spriteSheet.getSprite(0, 0);
+const wall = spriteSheet.getSprite(1, 0);
+const flower = spriteSheet.getSprite(2, 0);
+```
+
+The sprite sheet coordinates are zero-based: `getSprite(column, row)`.
+
+## Add graphics to tiles
+
+Suppose a 4-by-2 map has a row-major list of tile IDs, where `0` means grass and `1` means wall:
+
+```typescript
+const tileTypes = [
+  0, 0, 0, 0,
+  0, 1, 1, 0
+];
+const flowerTileIndices = new Set([0]);
+
+tilemap.tiles.forEach((tile, index) => {
+  if (tileTypes[index] === 0 && grass) {
+    tile.addGraphic(grass);
+  } else if (tileTypes[index] === 1 && wall) {
+    tile.addGraphic(wall);
+  }
+
+  if (tileTypes[index] === 0 && flowerTileIndices.has(index) && flower) {
+    tile.addGraphic(flower);
+  }
+});
+```
+
+The tile type at each index determines its base sprite, and the tile ID list must follow the same row-major order as `tilemap.tiles`. A tile can have multiple graphics: here, the flower is added over the grass at index `0`. Graphics are drawn in insertion order, so later graphics appear on top—use this to combine terrain with transparent details or other overlays.
+
+## Offset a graphic
+
+```typescript
+tile.addGraphic(sprite, {
+  offset: ex.vec(4, -8)
+});
+```
+
+Offsets are useful for props or terrain sprites that extend beyond their logical grid cell.
+
+## Remove graphics
+
+```typescript
+tile.removeGraphic(sprite);
+tile.clearGraphics();
+```
+
+`removeGraphic()` removes a matching graphic instance. `clearGraphics()` removes all graphics from the tile.
+
+

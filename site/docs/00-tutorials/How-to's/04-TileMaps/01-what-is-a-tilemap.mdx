@@ -1,0 +1,55 @@
+---
+title: What Is a Tilemap?
+slug: /what-is-a-tilemap
+section: Tutorials
+---
+
+import tmapss from './images/tilemap_ss.png';
+
+<img src={tmapss} alt="Tilemap" style={{ width: "300px" }} />
+
+Think about a Zelda-like top-down adventure: the player walks across grass, follows a path, and explores around trees or water. You could build that world by placing a separate object for every patch of ground. But when the landscape is made of repeated pieces arranged in rows and columns, there's a simpler way to describe it: use a grid.
+
+A **tilemap** is that grid. Each cell in the grid holds a **tile**,a small piece of the world, such as grass, stone, or empty space. Put many tiles together and you can describe a whole level.
+
+```text
+G G G G G G G G    G = grass
+G P P P P G W W    P = path
+G P G T P G W W    T = tree
+G P P P P G G G    W = water
+G G G G G G G G
+```
+
+This text grid is only a sketch. In a game, each letter would be drawn as an image, and some tiles might block the player or carry other gameplay information.
+
+## Why arrange a world as tiles?
+
+Tiles are useful when parts of a level line up on a regular grid and repeat. Instead of positioning every patch of ground by hand, you can describe the level as rows and columns. The same stone tile can be reused in many places, while each location can still have its own properties.
+
+Tilemaps are common in platformers, top-down adventures, strategy games, and puzzles. They can describe both what a level looks like and how parts of it behave.
+
+## The art: tiles and tilesets
+
+A **tile** is a piece of level content that occupies one grid cell. Often, a tile's picture is a small square image, such as a grass or water texture.
+
+A **tileset** is a collection of images made to be used together. A tileset might contain grass, dirt, water, walls, and decorations. Games commonly store these images together in a sprite sheet, so they can be loaded and reused efficiently.
+
+The picture does not have to fill its cell exactly. For example, a tree may be taller than one tile even though its base sits in a single grid cell.
+
+## The layout: grids and layers
+
+A grid gives each cell a position, usually described by a column and a row. This makes it straightforward to ask questions like “what is at this location?” or “which tile is next to the player?”
+
+Games often draw several layers to build a scene. A ground layer might show grass, another layer might show walls, and a top layer might add leaves or other decoration. Keeping these concerns separate makes a map easier to create and update.
+
+Players and enemies are game objects, not tiles, but they can be drawn between tilemap layers. For example, draw the ground first, then the player and enemies, then a foreground layer of tree canopies. The characters will appear to walk behind the trees, adding depth to a flat, top-down world. In Excalibur, use the entities' drawing order (`z`) to control what appears in front of what.
+
+## Tiles or game objects?
+
+Not everything in a game needs to be a tile. A wall or patch of ground usually stays in one place and fits naturally into the grid. A player, enemy, or moving platform has its own behavior and can move freely, so it is usually a game object instead.
+
+As a rule of thumb, use tiles for repeated, grid-aligned parts of a level, and use game objects for things that move or act independently. A tilemap and game objects can share the same scene.
+
+## Tilemaps in Excalibur
+
+Excalibur's `ex.TileMap` represents a rectangular, orthogonal grid. Its tiles can have graphics, collision geometry, and game-specific data. In the next sections, we’ll build this kind of map into a playable world.

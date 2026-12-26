@@ -1,0 +1,90 @@
+---
+title: Using Sprite Fusion with Excalibur
+slug: /tilemap-spritefusion
+section: Tutorials
+---
+
+Sprite Fusion can export a JSON map and a spritesheet for use with Excalibur.
+
+## Install
+
+```sh
+npm install @excaliburjs/plugin-spritefusion
+```
+
+## Export and load
+
+Export the map as JSON and export the spritesheet. Do not use Sprite Fusion's save option for Excalibur plugin loading.
+
+```typescript
+import * as ex from 'excalibur';
+import { SpriteFusionResource } from '@excaliburjs/plugin-spritefusion';
+
+const map = new SpriteFusionResource({
+  mapPath: '/maps/level.json',
+  spritesheetPath: '/maps/spritesheet.png'
+});
+
+const loader = new ex.Loader([map]);
+
+await game.start(loader);
+map.addToScene(game.currentScene);
+```
+
+## Solid layers
+
+Enable the collision layer checkbox in Sprite Fusion for the layer that should block movement. Tiles on that layer become solid in Excalibur.
+
+## Retrieve tilemaps
+
+```typescript
+const ground = map.getTileMap('Ground');
+```
+
+## Retrieve sprites
+
+```typescript
+const sprite = map.getSpriteById('12');
+```
+
+Tile IDs are string identifiers in the exported JSON.
+
+## Create entities from tiles
+
+Use an entity tile ID factory to replace a map tile with a custom Excalibur Actor:
+
+```typescript
+const map = new SpriteFusionResource({
+  mapPath: '/maps/level.json',
+  spritesheetPath: '/maps/spritesheet.png',
+  entityTileIdFactories: {
+    0: (props) => new ex.Actor({
+      pos: props.worldPos,
+      width: 16,
+      height: 16,
+      color: ex.Color.Red,
+      z: props.layer.order + 1
+    })
+  }
+});
+```
+
+The tile ID comes from the exported spritesheet layout.
+
+## Use tile attributes
+
+Configure object layers and an attribute callback:
+
+```typescript
+const map = new SpriteFusionResource({
+  mapPath: '/maps/level.json',
+  spritesheetPath: '/maps/spritesheet.png',
+  objectLayers: ['Objects'],
+  tileAttributeFactory: (data) => {
+    const { attributes, x, y, id } = data.tileData;
+    console.log(id, x, y, attributes);
+  }
+});
+```
+
+For advanced attribute setup and factory properties, see the [Sprite Fusion plugin guide](/docs/spritefusion-plugin).

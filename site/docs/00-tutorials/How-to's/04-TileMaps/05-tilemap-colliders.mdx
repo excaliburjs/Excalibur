@@ -1,0 +1,70 @@
+---
+title: Adding Colliders and Collision Detection
+slug: /tilemap-colliders
+section: Tutorials
+---
+
+Solid orthogonal tiles participate in Excalibur physics without creating one Actor and collider for every tile.
+
+## Make tiles solid
+
+```typescript
+for (let x = 0; x < tilemap.columns; x++) {
+  tilemap.getTile(x, 0)?.isSolid = true;
+  tilemap.getTile(x, tilemap.rows - 1)?.isSolid = true;
+}
+
+for (let y = 0; y < tilemap.rows; y++) {
+  tilemap.getTile(0, y)?.isSolid = true;
+  tilemap.getTile(tilemap.columns - 1, y)?.isSolid = true;
+}
+```
+
+Solid tiles use the tile bounds as fixed collision geometry by default.
+
+## Add a custom collider
+
+```typescript
+const tile = tilemap.getTile(5, 3);
+
+tile?.addCollider(
+  ex.Colliders.Box(16, 8, ex.Vector.Half, ex.vec(0, 8))
+);
+
+if (tile) {
+  tile.isSolid = true;
+}
+```
+
+`Tile.isSolid` must be `true` for custom colliders to participate as fixed tilemap geometry.
+
+## Composite collider strategy
+
+Tilemaps combine nearby solid geometry into a composite collider. For disconnected levels, `separate` is usually the best default:
+
+```typescript
+const tilemap = new ex.TileMap({
+  columns: 30,
+  rows: 20,
+  tileWidth: 16,
+  tileHeight: 16,
+  compositeStrategy: 'separate'
+});
+```
+
+Use `together` when connected solid geometry should resolve as one collision body.
+
+## Runtime changes
+
+Changing `isSolid`, or adding and removing tile colliders, marks the tilemap collider state as dirty:
+
+```typescript
+const tile = tilemap.getTile(5, 3);
+
+if (tile) {
+  tile.isSolid = false;
+  tile.clearColliders();
+}
+```
+
+Excalibur recalculates its composite collision geometry during the tilemap update.

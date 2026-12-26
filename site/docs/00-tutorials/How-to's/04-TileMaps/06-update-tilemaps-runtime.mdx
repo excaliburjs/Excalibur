@@ -1,0 +1,54 @@
+---
+title: Updating Tilemaps at Runtime
+slug: /update-tilemaps
+section: Tutorials
+---
+
+Tiles can be changed after they are added to a scene.
+
+## Replace graphics
+
+```typescript
+tile.clearGraphics();
+tile.addGraphic(openDoorSprite);
+```
+
+## Change solidity
+
+```typescript
+tile.isSolid = false;
+```
+
+Tilemap colliders are recalculated after solid state changes.
+
+## Change custom colliders
+
+```typescript
+tile.clearColliders();
+tile.addCollider(ex.Colliders.Box(16, 16));
+```
+
+Use `removeCollider(collider)` when only one collider should be removed.
+
+## Update metadata
+
+Each tile has a string-keyed `Map` for arbitrary gameplay data:
+
+```typescript
+tile.data.set('terrain', 'lava');
+tile.data.set('damage', 10);
+
+const terrain = tile.data.get('terrain');
+```
+
+Store values that belong to a grid location here. Store independent character state on an Actor or component.
+
+## Move or scale a tilemap
+
+```typescript
+tilemap.pos = ex.vec(200, 100);
+tilemap.scale = ex.vec(2, 2);
+```
+
+Excalibur flags tile and collider positions when the tilemap transform changes.
+

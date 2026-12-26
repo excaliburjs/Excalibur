@@ -1,0 +1,71 @@
+---
+title: Grid Coordinates and Use Cases
+slug: /tilemap-grid-coordinates
+section: Tutorials
+---
+
+Now that we have created a tilemap, let's look more closely at how its grid is measured. Excalibur tilemaps use columns and rows, and both axes are zero-based.
+
+```text
+       columns
+          →
+     0 1 2 3
+   ┌─┬─┬─┬─┐
+0  │ │ │ │ │
+   ├─┼─┼─┼─┤
+1  │ │ │ │ │
+   └─┴─┴─┴─┘
+       ↓ rows
+```
+
+## Tile coordinates
+
+The tile in the fifth column and second row is `(4, 1)`.
+
+```typescript
+const tile = tilemap.getTile(4, 1);
+```
+
+Tiles are stored in row-major order, but you normally do not need to calculate that index yourself.
+
+```typescript
+const tile = tilemap.getTileByIndex(9);
+```
+
+## World coordinates
+
+World coordinates use pixels in the Excalibur scene. To find a tile below a world position:
+
+```typescript
+const tile = tilemap.getTileByPoint(ex.vec(128, 96));
+```
+
+The result is `null` when the position is outside the tilemap.
+
+## Grid size and tile size
+
+The tilemap constructor defines both logical grid size and pixel dimensions:
+
+```typescript
+const tilemap = new ex.TileMap({
+  columns: 20,
+  rows: 12,
+  tileWidth: 16,
+  tileHeight: 16
+});
+```
+
+This tilemap is 320 pixels wide and 192 pixels high.
+
+## Drawing layers
+
+For a simple map, each visual concern can be a separate tilemap:
+
+- Ground
+- Buildings
+- Objects
+- Canopy
+
+Give each tilemap a `z` value when its layer needs explicit drawing order.
+
+
