@@ -23,6 +23,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ### Fixed
+- Fixed `ex.Gif` drawing wrong frames for gifs whose frames only store what changed. The disposal method of a frame was applied before the frame itself was drawn instead of before the next one, which left ghosts of old frames or made the rest of the picture disappear
 - Fixed `CircleCollider.rayCast()` returning a hit at `Infinity` distance for a circle entirely behind the ray when no `max` is passed (issue #3895)
 - Fixed `PolygonCollider.contains` returning `false` for points level with a vertex, such as the center of a diamond, and for points on the left side of a polygon (issue #3966)
 - Fixed issue where MSAA + Postprocess would cause the screen to turn blue on Chrome/FF not Brave. MSAA needs to be flattend.
