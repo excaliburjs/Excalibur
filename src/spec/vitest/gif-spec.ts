@@ -1,6 +1,48 @@
 import * as ex from '@excalibur';
 import { TestUtils } from '../__util__/test-utils';
 
+interface TestFrame {
+  /** Each letter is a pixel: r(ed), g(reen), b(lue) or . for transparent */
+  pixels: string;
+  left: number;
+  disposal: number;
+}
+
+/**
+ * Builds a 1 pixel high gif, its frames can be smaller than the gif itself
+ */
+function createGif(width: number, frames: TestFrame[]): string {
+  const colorTable = [0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255];
+  const bytes = [...'GIF89a'].map((c) => c.charCodeAt(0));
+  bytes.push(width, 0, 1, 0, 0b10000001, 0, 0, ...colorTable);
+  for (const { pixels, left, disposal } of frames) {
+    bytes.push(0x21, 0xf9, 4, (disposal << 2) | 1, 10, 0, 0, 0);
+    bytes.push(0x2c, left, 0, 0, 0, pixels.length, 0, 1, 0, 0);
+    // A clear code (4) before every pixel keeps all the LZW codes 3 bits long, 5 is the end
+    const codes = [...pixels].flatMap((p) => [4, '.rgb'.indexOf(p)]).concat(5);
+    const bits = codes.reduce((value, code, i) => value + code * 8 ** i, 0);
+    const data = Array.from({ length: Math.ceil((codes.length * 3) / 8) }, (_, i) => Math.floor(bits / 256 ** i) % 256);
+    bytes.push(2, data.length, ...data, 0);
+  }
+  bytes.push(0x3b);
+  return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'image/gif' }));
+}
+
+/**
+ * Loads a 4 pixel wide gif and returns what each frame shows, in the letters of TestFrame
+ */
+async function loadFrames(frames: TestFrame[]): Promise<string[]> {
+  const url = createGif(4, frames);
+  const images = await new ex.Gif(url).load();
+  URL.revokeObjectURL(url);
+  return images.map(({ image }) => {
+    const context = document.createElement('canvas').getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, 4, 1);
+    return Array.from({ length: 4 }, (_, x) => (data[x * 4 + 3] ? 'rgb'[data.slice(x * 4, x * 4 + 3).indexOf(255)] : '.')).join('');
+  });
+}
+
 describe('A Gif', () => {
   let engine: ex.Engine;
   let gif: ex.Gif;
@@ -36,6 +78,46 @@ describe('A Gif', () => {
         done();
       });
     }));
+
+  it('should draw on top of the previous frame when it has no disposal method', async () => {
+    const frames = await loadFrames([
+      { pixels: 'rrrr', left: 0, disposal: 0 },
+      { pixels: 'g', left: 1, disposal: 0 },
+      { pixels: 'b', left: 2, disposal: 0 }
+    ]);
+
+    expect(frames).toEqual(['rrrr', 'rgrr', 'rgbr']);
+  });
+
+  it('should use the disposal method of the previous frame, not of the one being drawn', async () => {
+    const frames = await loadFrames([
+      { pixels: 'rrrr', left: 0, disposal: 2 },
+      { pixels: 'gg', left: 1, disposal: 1 },
+      { pixels: 'b', left: 2, disposal: 2 }
+    ]);
+
+    expect(frames).toEqual(['rrrr', '.gg.', '.gb.']);
+  });
+
+  it('should only clear the area of the previous frame', async () => {
+    const frames = await loadFrames([
+      { pixels: 'rrrr', left: 0, disposal: 1 },
+      { pixels: 'gg', left: 1, disposal: 2 },
+      { pixels: 'b.', left: 2, disposal: 2 }
+    ]);
+
+    expect(frames).toEqual(['rrrr', 'rggr', 'r.br']);
+  });
+
+  it('should restore what was there before the previous frame', async () => {
+    const frames = await loadFrames([
+      { pixels: 'rrrr', left: 0, disposal: 1 },
+      { pixels: 'gg', left: 0, disposal: 3 },
+      { pixels: 'b', left: 3, disposal: 3 }
+    ]);
+
+    expect(frames).toEqual(['rrrr', 'ggrr', 'rrrb']);
+  });
 
   describe('@visual', () => {
     it('should parse gifs that have lct & anim params', async () => {

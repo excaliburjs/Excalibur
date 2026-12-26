@@ -318,7 +318,7 @@ class GifParser {
   public globalColorTableBytes: [number, number, number][] = [];
   public checkBytes: number[] = [];
   private _gce?: GCExtBlock;
-  private _hdr?: GifHeader;
+  private _previousFrame?: { frame: GifFrame; disposalMethod: number; canvasBefore?: ImageData };
 
   constructor(stream: Stream) {
     this._st = stream;
@@ -590,6 +590,26 @@ class GifParser {
     }
   };
 
+  /**
+   * The disposal method of a frame says what to do with it after it has been shown, so it is applied right before the next frame is drawn
+   *
+   * - 0 and 1 leave the frame in place, the next frame is drawn on top of it
+   * - 2 clears the area of the frame. The spec says to the background color, but browsers clear to transparent
+   * - 3 restores the canvas to what it was before the frame was drawn
+   * - 4-7 are not defined
+   */
+  private _disposePreviousFrame() {
+    if (!this._previousFrame) {
+      return;
+    }
+    const { frame, disposalMethod, canvasBefore } = this._previousFrame;
+    if (disposalMethod === 2) {
+      this._currentFrameContext.clearRect(frame.leftPos, frame.topPos, frame.width, frame.height);
+    } else if (canvasBefore) {
+      this._currentFrameContext.putImageData(canvasBefore, 0, 0);
+    }
+  }
+
   arrayToImage = (frame: GifFrame, colorTable: [number, number, number][]) => {
     const canvas = document.createElement('canvas')!;
     canvas.width = frame.width;
@@ -613,19 +633,18 @@ class GifParser {
     }
     context.putImageData(imageData, 0, 0);
 
-    // A value of 1 which tells the decoder to leave the image in place and draw the next image on top of it.
-    // A value of 2 would have meant that the canvas should be restored to the background color (as indicated by the logical screen descriptor).
-    // A value of 3 is defined to mean that the decoder should restore the canvas to its previous state before the current image was drawn.
-    // The behavior for values 4-7 are yet to be defined.
-    if (this._gce?.disposalMethod === 1 && this.images.length) {
-      this._currentFrameContext.drawImage(this.images[this.images.length - 1]!, 0, 0);
-    } else if (this._gce?.disposalMethod === 2 && this._hdr?.gctFlag) {
-      const bg = colorTable[this._hdr.backgroundColorIndex];
-      this._currentFrameContext.fillStyle = `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})`;
-      this._currentFrameContext.fillRect(0, 0, this._hdr.width, this._hdr.height);
-    } else {
-      this._currentFrameContext.clearRect(0, 0, this._currentFrameCanvas.width, this._currentFrameCanvas.height);
-    }
+    this._disposePreviousFrame();
+
+    const disposalMethod = this._gce?.disposalMethod ?? 0;
+    this._previousFrame = {
+      frame,
+      disposalMethod,
+      // Only method 3 needs the canvas as it was before this frame
+      canvasBefore:
+        disposalMethod === 3
+          ? this._currentFrameContext.getImageData(0, 0, this._currentFrameCanvas.width, this._currentFrameCanvas.height)
+          : undefined
+    };
 
     this._currentFrameContext.drawImage(canvas, frame.leftPos, frame.topPos, frame.width, frame.height);
 
