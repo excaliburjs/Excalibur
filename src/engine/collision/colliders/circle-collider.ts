@@ -135,7 +135,7 @@ export class CircleCollider extends Collider {
    * Tests if a point is contained in this collider
    */
   public contains(point: Vector): boolean {
-    const pos = this._transform?.pos ?? this.offset;
+    const pos = this._transform ? this.center : this.offset;
     const distance = pos.distance(point);
     if (distance <= this.radius) {
       return true;
