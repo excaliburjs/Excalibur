@@ -43,6 +43,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Fixed `ParticleEmitter` and `GpuParticleEmitter` ignoring an explicit `maxAngle: 0`, which sprayed particles over the full circle, and `ParticleEmitter` ignoring an explicit `minSize: 0` or `maxSize: 0`, which fell back to a size of 5 (issue #3973)
 - Fixed `ex.lerpAngle` and `actions.rotateTo(...)` turning the wrong way, then jumping to the target at the end, when the target angle was negative or larger than `2 * Math.PI`, for example an angle from `Math.atan2` (issue #3967)
 - Fixed `BoundingBox.scale(scale, point)` moving the box by `point` and scaling it from the origin instead of scaling it around `point` (issue #3964)
+- Fixed setting `globalRotation` (and `body.rotation`) on a child of a rotated parent giving the wrong angle, because the parent rotation was added instead of subtracted (issue #3988)
 
 ### Updates
 
