@@ -26,6 +26,14 @@ export interface TextOptions {
    * Optionally specify a maximum width in pixels for our text, and wrap to the next line if needed.
    */
   maxWidth?: number;
+
+  /**
+   * Optionally draw only the first N characters of the text, useful for typewriter effects.
+   *
+   * The full text is still measured and laid out, so wrapping, alignment, and bounds stay stable
+   * as characters are revealed. Defaults to `Infinity` (all characters visible).
+   */
+  visibleCharacters?: number;
 }
 
 /**
@@ -36,6 +44,23 @@ export interface TextOptions {
 export class Text extends Graphic {
   public color?: Color;
   public maxWidth?: number;
+  private _visibleCharacters: number = Infinity;
+  /**
+   * Draw only the first N characters of the text, useful for typewriter effects.
+   *
+   * The full text is still measured and laid out, so wrapping, alignment, and bounds stay stable
+   * as characters are revealed. Defaults to `Infinity` (all characters visible). Values are floored,
+   * `NaN` is treated as `Infinity`.
+   *
+   * Characters are counted in UTF-16 code units like `text.length`. Reveal boundaries are
+   * approximate for mixed bidi text, kerning pairs, and ligatures.
+   */
+  public get visibleCharacters(): number {
+    return this._visibleCharacters;
+  }
+  public set visibleCharacters(value: number) {
+    this._visibleCharacters = Number.isNaN(value) ? Infinity : Math.floor(value);
+  }
   constructor(options: TextOptions & GraphicOptions) {
     super(options);
     // This order is important font, color, then text
@@ -43,6 +68,7 @@ export class Text extends Graphic {
     this.color = options.color ?? this.color;
     this.text = options.text;
     this.maxWidth = options.maxWidth;
+    this.visibleCharacters = options.visibleCharacters ?? this.visibleCharacters;
   }
 
   public clone(): Text {
@@ -50,7 +76,8 @@ export class Text extends Graphic {
       text: this.text.slice(),
       color: this.color?.clone(),
       font: this.font.clone(),
-      maxWidth: this.maxWidth
+      maxWidth: this.maxWidth,
+      visibleCharacters: this.visibleCharacters
     });
   }
 
@@ -131,7 +158,7 @@ export class Text extends Graphic {
     this._textWidth = width;
     this._textHeight = height;
 
-    this.font.render(ex, this._text, color, x, y, this.maxWidth);
+    this.font.render(ex, this._text, color, x, y, this.maxWidth, this.visibleCharacters);
 
     if (this.font.showDebug) {
       ex.debug.drawRect(x - width, y - height, width * 2, height * 2);

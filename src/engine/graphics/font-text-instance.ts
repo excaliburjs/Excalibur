@@ -100,12 +100,12 @@ export class FontTextInstance {
     bitmap.canvas.height = (textBounds.height + this.font.padding * 2) * this.font.quality;
   }
 
-  public static getHashCode(font: Font, text: string, color?: Color): number {
-    return combineHashes(hashString(text), font.hashCode, color?.hashCode ?? 0);
+  public static getHashCode(font: Font, text: string, color?: Color, maxWidth?: number): number {
+    return combineHashes(hashString(text), font.hashCode, color?.hashCode ?? 0, maxWidth ?? -1);
   }
 
   public getHashCode(includeColor: boolean = true): number {
-    return FontTextInstance.getHashCode(this.font, this.text, includeColor ? this.color : undefined);
+    return FontTextInstance.getHashCode(this.font, this.text, includeColor ? this.color : undefined, this.maxWidth);
   }
 
   /**
@@ -274,7 +274,7 @@ export class FontTextInstance {
   }
   private _dirty = true;
   private _ex?: ExcaliburGraphicsContext;
-  public render(ex: ExcaliburGraphicsContext, x: number, y: number, maxWidth?: number) {
+  public render(ex: ExcaliburGraphicsContext, x: number, y: number, maxWidth?: number, visibleCharacters: number = Infinity) {
     if (this.isDisposed) {
       throw Error('Accessing disposed text instance! ' + this.text);
     }
@@ -319,6 +319,12 @@ export class FontTextInstance {
     const alignmentFromAnchor = this._xAnchorFromAlignment() * destWidth + adjustedPadding;
     const baselineFromAnchor = this._yAnchorFromBaseline() * destHeight + adjustedPadding;
 
+    if (visibleCharacters < this.text.length) {
+      const clipRects = this._getVisibleClipRects(maxWidth, Math.max(0, visibleCharacters));
+      this._drawClippedFragments(ex, x, y, alignmentFromAnchor, baselineFromAnchor, clipRects);
+      return;
+    }
+
     // draws the bitmap fragments to excalibur graphics context
     for (const frag of this._textFragments) {
       ex.drawImage(
@@ -335,6 +341,132 @@ export class FontTextInstance {
         frag.canvas.width / this.font.quality,
         frag.canvas.height / this.font.quality
       );
+    }
+  }
+
+  private _clipRects: { x: number; y: number; width: number; height: number }[] = [];
+  private _clipKey: string = '';
+
+  // Full bitmap stays cached; only drawing clips
+  private _getVisibleClipRects(maxWidth: number | undefined, visibleCharacters: number) {
+    const key = `${this._lastHashCode}|${maxWidth}|${visibleCharacters}`;
+    if (this._clipKey === key) {
+      return this._clipRects;
+    }
+
+    const lines = this._getLinesFromText(this.text, maxWidth);
+    const ctx = this.ctx!;
+    // Context font/baseline must be set before measuring
+    ctx.font = this.font.fontString;
+    ctx.textBaseline = this.font.baseAlign;
+    ctx.direction = this.font.direction;
+    const quality = this.font.quality;
+    const padding = this.font.padding;
+    const lineHeight = this._lineHeight;
+    const maxAscent = this._maxAscent;
+    const canvasTextHeight = this.canvas!.height / quality;
+    // Raster ink is offset by padding, mirror _applyFont
+    const xAnchor = this._xFromAlignment() + padding;
+    const ltr = this.font.direction === 'ltr';
+    const shadow = this.font.shadow;
+    // Slack for stroke/shadow ink beyond measured bounds
+    const slack = this.font.lineWidth / 2 + (shadow ? (shadow.blur ?? 0) + Math.abs(shadow.offset?.x ?? 0) : 0);
+    const verticalSlack = this.font.lineWidth / 2 + (shadow ? (shadow.blur ?? 0) + Math.abs(shadow.offset?.y ?? 0) : 0);
+
+    const lineMetrics = lines.map((line) => ctx.measureText(line));
+    const rects: { x: number; y: number; width: number; height: number }[] = [];
+    let charIndex = 0;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const visibleInLine = Math.max(0, Math.min(line.length, visibleCharacters - charIndex));
+      charIndex += line.length;
+      // Count original newlines only, not wrap-inserted ones
+      if (this.text[charIndex] === '\n') {
+        charIndex++;
+      }
+      if (visibleInLine === 0) {
+        continue;
+      }
+
+      const metrics = lineMetrics[i];
+      const fullWidth = metrics.width;
+      const prefixWidth = visibleInLine === line.length ? fullWidth : ctx.measureText(line.slice(0, visibleInLine)).width;
+
+      let lineLeft: number;
+      switch (this.font.textAlign) {
+        case 'center':
+          lineLeft = xAnchor - fullWidth / 2;
+          break;
+        case 'right':
+        case 'end':
+          lineLeft = ltr ? xAnchor - fullWidth : xAnchor;
+          break;
+        default:
+          lineLeft = ltr ? xAnchor : xAnchor - fullWidth;
+          break;
+      }
+
+      // RTL reveals from the line's right edge
+      const visibleLeft = ltr ? lineLeft - slack : lineLeft + fullWidth - prefixWidth - slack;
+      const visibleWidth = prefixWidth + slack * 2;
+
+      // Bands use actual glyph extents plus slack
+      const drawY = padding + maxAscent + i * lineHeight;
+      const bandTop = i === 0 ? 0 : drawY - metrics.actualBoundingBoxAscent - verticalSlack;
+      let bandBottom = i === lines.length - 1 ? canvasTextHeight : drawY + metrics.actualBoundingBoxDescent + verticalSlack;
+      if (i < lines.length - 1) {
+        // Never leak the next line's ink into this band
+        const nextTop = drawY + lineHeight - lineMetrics[i + 1].actualBoundingBoxAscent - verticalSlack;
+        bandBottom = Math.min(bandBottom, nextTop);
+      }
+
+      rects.push({
+        x: visibleLeft * quality,
+        y: bandTop * quality,
+        width: visibleWidth * quality,
+        height: (bandBottom - bandTop) * quality
+      });
+    }
+
+    this._clipKey = key;
+    this._clipRects = rects;
+    return rects;
+  }
+
+  private _drawClippedFragments(
+    ex: ExcaliburGraphicsContext,
+    x: number,
+    y: number,
+    alignmentFromAnchor: number,
+    baselineFromAnchor: number,
+    clipRects: { x: number; y: number; width: number; height: number }[]
+  ) {
+    const quality = this.font.quality;
+    for (const frag of this._textFragments) {
+      for (const rect of clipRects) {
+        // Fragment and clip rect share canvas space
+        const sx = Math.max(frag.x, rect.x);
+        const sy = Math.max(frag.y, rect.y);
+        const sw = Math.min(frag.x + frag.canvas.width, rect.x + rect.width) - sx;
+        const sh = Math.min(frag.y + frag.canvas.height, rect.y + rect.height) - sy;
+        if (sw <= 0 || sh <= 0) {
+          continue;
+        }
+        ex.drawImage(
+          // Source coords relative to fragment canvas
+          frag.canvas,
+          sx - frag.x,
+          sy - frag.y,
+          sw,
+          sh,
+
+          // dest coords are in text space (quality removed)
+          sx / quality + x - alignmentFromAnchor,
+          sy / quality + y - baselineFromAnchor,
+          sw / quality,
+          sh / quality
+        );
+      }
     }
   }
 
@@ -383,7 +515,7 @@ export class FontTextInstance {
 
         // Update the array with our new values
         lines[i] = line;
-        lines[i + 1] = newLine;
+        lines.splice(i + 1, 0, newLine);
       }
     }
 

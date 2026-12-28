@@ -38,6 +38,13 @@ export interface LabelOptions {
    * Specify a custom font
    */
   font?: Font;
+  /**
+   * Optionally draw only the first N characters of the text, useful for typewriter effects.
+   *
+   * The full text is still measured and laid out, so wrapping, alignment, and bounds stay stable
+   * as characters are revealed. Defaults to `Infinity` (all characters visible).
+   */
+  visibleCharacters?: number;
 }
 
 /**
@@ -74,6 +81,20 @@ export class Label extends Actor {
 
   public set text(text: string) {
     this._text.text = text;
+  }
+
+  /**
+   * Draw only the first N characters of the text, useful for typewriter effects.
+   *
+   * The full text is still measured and laid out, so wrapping, alignment, and bounds stay stable
+   * as characters are revealed. Defaults to `Infinity` (all characters visible).
+   */
+  public get visibleCharacters(): number {
+    return this._text.visibleCharacters;
+  }
+
+  public set visibleCharacters(count: number) {
+    this._text.visibleCharacters = count;
   }
 
   public override get color(): Color {
@@ -115,12 +136,13 @@ export class Label extends Actor {
    */
   constructor(options?: LabelOptions & ActorOptions) {
     super(options);
-    const { text, pos, x, y, spriteFont, font, color, maxWidth } = { text: '', ...options! };
+    const { text, pos, x, y, spriteFont, font, color, maxWidth, visibleCharacters } = { text: '', ...options! };
 
     this.pos = pos ?? (x && y ? vec(x, y) : this.pos);
     this.text = text ?? this.text;
     this.font = font ?? this.font;
     this.maxWidth = maxWidth ?? this.maxWidth;
+    this.visibleCharacters = visibleCharacters ?? this.visibleCharacters;
     this.spriteFont = spriteFont ?? this.spriteFont;
     this._text.color = color ?? this.color;
     const gfx = this.get(GraphicsComponent);

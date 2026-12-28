@@ -12,7 +12,7 @@ export class FontCache {
   private static _MEASURE_CACHE = new Map<number, BoundingBox>();
 
   static measureText(text: string, font: Font, maxWidth?: number): BoundingBox {
-    const hash = FontTextInstance.getHashCode(font, text);
+    const hash = FontTextInstance.getHashCode(font, text, undefined, maxWidth);
     if (FontCache._MEASURE_CACHE.has(hash)) {
       return FontCache._MEASURE_CACHE.get(hash)!;
     }
@@ -22,11 +22,11 @@ export class FontCache {
     return measurement;
   }
 
-  static getTextInstance(text: string, font: Font, color: Color): FontTextInstance {
-    const hash = FontTextInstance.getHashCode(font, text, color);
+  static getTextInstance(text: string, font: Font, color: Color, maxWidth?: number): FontTextInstance {
+    const hash = FontTextInstance.getHashCode(font, text, color, maxWidth);
     let textInstance = FontCache._TEXT_CACHE.get(hash);
     if (!textInstance) {
-      textInstance = new FontTextInstance(font, text, color);
+      textInstance = new FontTextInstance(font, text, color, maxWidth);
       FontCache._TEXT_CACHE.set(hash, textInstance);
       FontCache._LOGGER.debug(`Font text instance cache miss: text(${text}) font(${font.fontString}) hash(${hash})`);
     }

@@ -1104,4 +1104,286 @@ describe('A Text Graphic', () => {
       });
     });
   });
+
+  describe('with visibleCharacters (typewriter)', () => {
+    it('defaults to Infinity and can be set in the constructor', () => {
+      const sut = new ex.Text({ text: 'hello' });
+      expect(sut.visibleCharacters).toBe(Infinity);
+
+      const typewriter = new ex.Text({ text: 'hello', visibleCharacters: 0 });
+      expect(typewriter.visibleCharacters).toBe(0);
+    });
+
+    it('can be cloned', () => {
+      const sut = new ex.Text({ text: 'hello', visibleCharacters: 3 });
+      const clone = sut.clone();
+      expect(clone.visibleCharacters).toBe(3);
+      clone.visibleCharacters = 5;
+      expect(sut.visibleCharacters).toBe(3);
+    });
+
+    it('keeps full text dimensions while revealing', () => {
+      const sut = new ex.Text({ text: 'hello world', visibleCharacters: 0 });
+      const fullWidth = sut.width;
+      const fullHeight = sut.height;
+      const fullBounds = sut.localBounds;
+      expect(fullWidth).toBeGreaterThan(0);
+      expect(fullHeight).toBeGreaterThan(0);
+
+      sut.visibleCharacters = 5;
+      expect(sut.width).toBe(fullWidth);
+      expect(sut.height).toBe(fullHeight);
+      expect(sut.localBounds.width).toBe(fullBounds.width);
+      expect(sut.localBounds.height).toBe(fullBounds.height);
+
+      sut.visibleCharacters = Infinity;
+      expect(sut.width).toBe(fullWidth);
+      expect(sut.height).toBe(fullHeight);
+    });
+
+    it('draws nothing when visibleCharacters is 0 or negative', () => {
+      const spy = vi.spyOn(ctx, 'drawImage');
+      const sut = new ex.Text({ text: 'hello', visibleCharacters: 0 });
+      sut.draw(ctx, 0, 20);
+      expect(spy).not.toHaveBeenCalled();
+
+      sut.visibleCharacters = -1;
+      sut.draw(ctx, 0, 20);
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
+
+    it('draws a growing portion of the text without re-rasterizing', () => {
+      ex.FontCache.clearCache();
+      const sut = new ex.Text({ text: 'hello world', font: new ex.Font({ quality: 1 }) });
+      const spy = vi.spyOn(ctx, 'drawImage');
+
+      sut.visibleCharacters = 3;
+      sut.draw(ctx, 0, 20);
+      const smallWidth = spy.mock.calls.reduce((a, c) => a + (c[3] as number), 0);
+      expect(smallWidth).toBeGreaterThan(0);
+      expect(ex.FontCache.cacheSize).toBe(1);
+
+      spy.mockClear();
+      sut.visibleCharacters = 8;
+      sut.draw(ctx, 0, 20);
+      const mediumWidth = spy.mock.calls.reduce((a, c) => a + (c[3] as number), 0);
+      expect(mediumWidth).toBeGreaterThan(smallWidth);
+      expect(ex.FontCache.cacheSize).toBe(1);
+
+      spy.mockClear();
+      sut.visibleCharacters = Infinity;
+      sut.draw(ctx, 0, 20);
+      const fullWidth = spy.mock.calls.reduce((a, c) => a + (c[3] as number), 0);
+      expect(fullWidth).toBeGreaterThan(mediumWidth);
+      expect(ex.FontCache.cacheSize).toBe(1);
+      spy.mockRestore();
+    });
+
+    it('reveals multiline text line-by-line', () => {
+      const sut = new ex.Text({ text: 'abc\ndef', font: new ex.Font({ quality: 1 }) });
+      const spy = vi.spyOn(ctx, 'drawImage');
+
+      sut.visibleCharacters = 3;
+      sut.draw(ctx, 0, 20);
+      const firstLineWidth = spy.mock.calls.reduce((a, c) => a + (c[3] as number), 0);
+      const firstLineHeight = spy.mock.calls.reduce((a, c) => Math.max(a, c[4] as number), 0);
+      expect(firstLineWidth).toBeGreaterThan(0);
+
+      // Newline counts but reveals nothing new
+      spy.mockClear();
+      sut.visibleCharacters = 4;
+      sut.draw(ctx, 0, 20);
+      expect(spy.mock.calls.reduce((a, c) => a + (c[3] as number), 0)).toBe(firstLineWidth);
+      expect(spy.mock.calls.reduce((a, c) => Math.max(a, c[4] as number), 0)).toBe(firstLineHeight);
+
+      spy.mockClear();
+      sut.visibleCharacters = 6;
+      sut.draw(ctx, 0, 20);
+      expect(spy.mock.calls.reduce((a, c) => Math.max(a, c[4] as number), 0)).toBeGreaterThan(firstLineHeight);
+      spy.mockRestore();
+    });
+
+    it('floors fractional and treats NaN as Infinity', () => {
+      const sut = new ex.Text({ text: 'hello', visibleCharacters: 2.9 });
+      expect(sut.visibleCharacters).toBe(2);
+      sut.visibleCharacters = NaN;
+      expect(sut.visibleCharacters).toBe(Infinity);
+    });
+
+    it('reveals full glyph ink with large padding', () => {
+      const font = new ex.Font({ size: 20, quality: 1, padding: 10 });
+      const sut = new ex.Text({ text: 'hello', font, visibleCharacters: 2 });
+      canvasElement.width = 200;
+      canvasElement.height = 60;
+      ctx.backgroundColor = ex.Color.Transparent;
+      ctx.clear();
+      sut.draw(ctx, 0, 30);
+      ctx.flush();
+
+      const measure = document.createElement('canvas').getContext('2d')!;
+      measure.font = font.fontString;
+      const prefixWidth = measure.measureText('he').width;
+
+      const data = canvasElement.getContext('2d')!.getImageData(0, 0, canvasElement.width, canvasElement.height).data;
+      let maxX = -1;
+      for (let y = 0; y < canvasElement.height; y++) {
+        for (let x = 0; x < canvasElement.width; x++) {
+          if (data[(y * canvasElement.width + x) * 4 + 3] > 0) {
+            maxX = Math.max(maxX, x);
+          }
+        }
+      }
+      // Ink must reach the prefix edge, not be cut short by the padding offset
+      expect(maxX).toBeGreaterThan(prefixWidth - 3);
+      expect(maxX).toBeLessThan(prefixWidth + 4);
+    });
+
+    it('does not leak hidden lines with tight lineHeight', () => {
+      const font = new ex.Font({ size: 20, quality: 1, lineHeight: 12 });
+      const sut = new ex.Text({ text: 'abc\ndef', font, visibleCharacters: 3 });
+      canvasElement.width = 200;
+      canvasElement.height = 80;
+      ctx.backgroundColor = ex.Color.Transparent;
+      ctx.clear();
+      sut.draw(ctx, 0, 10);
+      ctx.flush();
+
+      const measure = document.createElement('canvas').getContext('2d')!;
+      measure.font = font.fontString;
+      measure.textBaseline = font.baseAlign;
+      const ascentAbc = measure.measureText('abc').actualBoundingBoxAscent;
+      const ascentDef = measure.measureText('def').actualBoundingBoxAscent;
+      const maxAscent = Math.max(ascentAbc, ascentDef);
+      const secondLineInkTop = 10 + maxAscent + 12 - ascentDef;
+
+      const data = canvasElement.getContext('2d')!.getImageData(0, 0, canvasElement.width, canvasElement.height).data;
+      let maxY = -1;
+      for (let y = 0; y < canvasElement.height; y++) {
+        for (let x = 0; x < canvasElement.width; x++) {
+          if (data[(y * canvasElement.width + x) * 4 + 3] > 0) {
+            maxY = Math.max(maxY, y);
+          }
+        }
+      }
+      expect(maxY).toBeGreaterThan(0);
+      expect(maxY).toBeLessThan(secondLineInkTop);
+    });
+
+    it('reveals centered text from the centered line start', () => {
+      const font = new ex.Font({ size: 20, quality: 1, textAlign: ex.TextAlign.Center });
+      const sut = new ex.Text({ text: 'hello world', font });
+      canvasElement.width = 300;
+      canvasElement.height = 60;
+      ctx.backgroundColor = ex.Color.Transparent;
+
+      const inkBounds = () => {
+        const data = canvasElement.getContext('2d')!.getImageData(0, 0, canvasElement.width, canvasElement.height).data;
+        let minX = Infinity;
+        let maxX = -1;
+        for (let y = 0; y < canvasElement.height; y++) {
+          for (let x = 0; x < canvasElement.width; x++) {
+            if (data[(y * canvasElement.width + x) * 4 + 3] > 0) {
+              minX = Math.min(minX, x);
+              maxX = Math.max(maxX, x);
+            }
+          }
+        }
+        return { minX, maxX };
+      };
+
+      ctx.clear();
+      sut.draw(ctx, 150, 30);
+      ctx.flush();
+      const full = inkBounds();
+
+      sut.visibleCharacters = 5;
+      ctx.clear();
+      sut.draw(ctx, 150, 30);
+      ctx.flush();
+      const partial = inkBounds();
+
+      expect(Math.abs(partial.minX - full.minX)).toBeLessThan(2);
+      expect(partial.maxX).toBeLessThan(full.maxX);
+    });
+
+    it('can be used with a Label', () => {
+      const label = new ex.Label({ text: 'hello', visibleCharacters: 2 });
+      expect(label.visibleCharacters).toBe(2);
+      label.visibleCharacters = 5;
+      expect(label.visibleCharacters).toBe(5);
+
+      const defaultLabel = new ex.Label({ text: 'hello' });
+      expect(defaultLabel.visibleCharacters).toBe(Infinity);
+    });
+
+    describe('with a SpriteFont', () => {
+      let spriteFont: ex.SpriteFont;
+      beforeEach(async () => {
+        const spriteFontImage = new ex.ImageSource('/src/spec/assets/images/graphics-text-spec/spritefont.png');
+        await spriteFontImage.load();
+        const spriteFontSheet = ex.SpriteSheet.fromImageSource({
+          image: spriteFontImage,
+          grid: {
+            rows: 3,
+            columns: 16,
+            spriteWidth: 16,
+            spriteHeight: 16
+          }
+        });
+        spriteFont = new ex.SpriteFont({
+          alphabet: '0123456789abcdefghijklmnopqrstuvwxyz,\'&."?- ',
+          caseInsensitive: true,
+          spriteSheet: spriteFontSheet
+        });
+      });
+
+      it('draws only the first N characters', () => {
+        const sut = new ex.Text({ text: 'some text', font: spriteFont, visibleCharacters: 4 });
+        const spy = vi.spyOn(ctx, 'drawImage');
+        sut.draw(ctx, 0, 20);
+        expect(spy).toHaveBeenCalledTimes(4);
+        spy.mockRestore();
+      });
+
+      it('draws nothing when visibleCharacters is 0', () => {
+        const sut = new ex.Text({ text: 'some text', font: spriteFont, visibleCharacters: 0 });
+        const spy = vi.spyOn(ctx, 'drawImage');
+        sut.draw(ctx, 0, 20);
+        expect(spy).not.toHaveBeenCalled();
+        spy.mockRestore();
+      });
+
+      it('keeps full text dimensions while revealing', () => {
+        const sut = new ex.Text({ text: 'some text', font: spriteFont, visibleCharacters: 4 });
+        const full = new ex.Text({ text: 'some text', font: spriteFont });
+        expect(sut.width).toBe(full.width);
+        expect(sut.height).toBe(full.height);
+        expect(sut.localBounds.width).toBe(full.localBounds.width);
+        expect(sut.localBounds.height).toBe(full.localBounds.height);
+      });
+
+      it('counts newlines as characters', () => {
+        const sut = new ex.Text({ text: 'abc\ndef', font: spriteFont, visibleCharacters: 4 });
+        const spy = vi.spyOn(ctx, 'drawImage');
+        sut.draw(ctx, 0, 20);
+        // 'abc' plus newline; second line hidden
+        expect(spy).toHaveBeenCalledTimes(3);
+
+        spy.mockClear();
+        sut.visibleCharacters = 5;
+        sut.draw(ctx, 0, 20);
+        expect(spy).toHaveBeenCalledTimes(4);
+        spy.mockRestore();
+      });
+
+      it('draws all characters when visibleCharacters exceeds the text length', () => {
+        const sut = new ex.Text({ text: 'some text', font: spriteFont, visibleCharacters: 100 });
+        const spy = vi.spyOn(ctx, 'drawImage');
+        sut.draw(ctx, 0, 20);
+        expect(spy).toHaveBeenCalledTimes(9);
+        spy.mockRestore();
+      });
+    });
+  });
 });

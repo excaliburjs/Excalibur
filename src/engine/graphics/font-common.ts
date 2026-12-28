@@ -171,5 +171,13 @@ export interface FontOptions {
  */
 export interface FontRenderer {
   measureText(text: string): BoundingBox;
-  render(ex: ExcaliburGraphicsContext, text: string, color: Color, x: number, y: number): void;
+  render(
+    ex: ExcaliburGraphicsContext,
+    text: string,
+    color: Color,
+    x: number,
+    y: number,
+    maxWidth?: number,
+    visibleCharacters?: number
+  ): void;
 }
