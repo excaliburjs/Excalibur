@@ -535,7 +535,7 @@ export class Camera implements CanUpdate, CanInitialize {
 
     if (duration) {
       this._isZooming = true;
-      this._easing = easingFn;
+      this._zoomEasing = easingFn;
       this._currentZoomTime = 0;
       this._zoomDuration = duration;
       this._zoomStart = this.zoom;

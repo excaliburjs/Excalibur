@@ -119,7 +119,7 @@ export class ScaleTo implements Action {
     }
 
     if (!(Math.abs(this._tx.scale.x - this._startX) >= this._distanceX)) {
-      const directionX = this._endY < this._startY ? -1 : 1;
+      const directionX = this._endX < this._startX ? -1 : 1;
       this._motion.scaleFactor.x = this._speedX * directionX;
     } else {
       this._motion.scaleFactor.x = 0;
