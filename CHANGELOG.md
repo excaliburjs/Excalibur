@@ -45,6 +45,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Fixed issue where `getClosestLineBetween()` (and `Actor.within()`) on edges and polygons could return a line that was not the closest when the closest point was a segment endpoint
 - Fixed `ParticleEmitter` and `GpuParticleEmitter` ignoring an explicit `maxAngle: 0`, which sprayed particles over the full circle, and `ParticleEmitter` ignoring an explicit `minSize: 0` or `maxSize: 0`, which fell back to a size of 5 (issue #3973)
 - Fixed `ex.lerpAngle` and `actions.rotateTo(...)` turning the wrong way, then jumping to the target at the end, when the target angle was negative or larger than `2 * Math.PI`, for example an angle from `Math.atan2` (issue #3967)
+- Fixed `BoundingBox.scale(scale, point)` moving the box by `point` and scaling it from the origin instead of scaling it around `point` (issue #3964)
 - Fixed setting `globalRotation` (and `body.rotation`) on a child of a rotated parent giving the wrong angle, because the parent rotation was added instead of subtracted (issue #3988)
 - Fixed `Camera.zoomOverTime()` ignoring its easing function, so zooms always used `easeInOutCubic`, and replacing the easing of a camera `move()` that was already running with it (issue #3981)
 - Fixed `CircleCollider.contains` ignoring the collider offset and the parent transform, which also broke `Actor.contains` and, with `pointer.useGraphicsBounds = false`, pointer events on those circles (issue #3997)
