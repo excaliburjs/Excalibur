@@ -178,6 +178,23 @@ describe('Collision Shape', () => {
       expect(circle.contains(pointJustOutside)).toBe(false);
     });
 
+    it('can contain points with an offset', () => {
+      circle.offset = ex.vec(50, 0);
+      actor.pos = ex.vec(100, 100);
+
+      expect(circle.contains(ex.vec(150, 100))).toBe(true);
+      expect(circle.contains(ex.vec(100, 100))).toBe(false);
+    });
+
+    it('can contain points on a child actor', () => {
+      const parent = new ex.Actor({ pos: ex.vec(200, 0), rotation: Math.PI / 2 });
+      parent.addChild(actor);
+      actor.pos = ex.vec(100, 0);
+
+      expect(circle.contains(ex.vec(200, 100))).toBe(true);
+      expect(circle.contains(ex.vec(100, 0))).toBe(false);
+    });
+
     it('can be raycast against', () => {
       const ray = new ex.Ray(new ex.Vector(-100, 0), ex.Vector.Right.clone());
       const rayTangent = new ex.Ray(new ex.Vector(-100, 10), ex.Vector.Right.clone());
