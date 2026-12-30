@@ -7,10 +7,13 @@ describe('A Timer', () => {
   let engine: ex.Engine;
 
   beforeEach(async () => {
-    engine = TestUtils.engine({
-      width: 600,
-      height: 400
-    });
+    engine = TestUtils.engine(
+      {
+        width: 600,
+        height: 400
+      },
+      ['use-canvas-context']
+    );
     timer = new ex.Timer({
       interval: 500,
       action: function () {
@@ -185,6 +188,17 @@ describe('A Timer', () => {
     timer!.update(372);
 
     expect(timer!.getTimeRunning()).toEqual(372);
+  });
+
+  it('starts counting how long it has been running again after a reset', () => {
+    timer!.start();
+    timer!.update(372);
+
+    timer!.reset();
+    expect(timer!.getTimeRunning()).toEqual(0);
+
+    timer!.update(10);
+    expect(timer!.getTimeRunning()).toEqual(10);
   });
 
   it('can be canceled', () => {

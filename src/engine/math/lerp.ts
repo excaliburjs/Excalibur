@@ -1,5 +1,5 @@
 import { RotationType } from './rotation-type';
-import { TwoPI } from './util';
+import { canonicalizeAngle, TwoPI } from './util';
 import type { Vector } from './vector';
 
 /**
@@ -20,8 +20,9 @@ export function lerp(a: number, b: number, time: number): number {
  * @param time
  */
 export function lerpAngle(startAngle: number, endAngle: number, rotationType: RotationType, time: number): number {
-  const shortestPathIsPositive = (startAngle - endAngle + TwoPI) % TwoPI >= Math.PI;
-  const distance1 = Math.abs(endAngle - startAngle);
+  // Wrap the difference into [0, 2PI) so any angles work, like negative ones from Math.atan2
+  const shortestPathIsPositive = canonicalizeAngle(startAngle - endAngle) >= Math.PI;
+  const distance1 = Math.abs(endAngle - startAngle) % TwoPI;
   const distance2 = TwoPI - distance1;
   let shortDistance = 0;
   let longDistance = 0;
@@ -92,6 +93,13 @@ export function inverseLerp(a: number, b: number, value: number): number {
 export function inverseLerpVector(a: Vector, b: Vector, value: Vector): number {
   const numerator = value.sub(a);
   const denominator = b.sub(a);
+  // On a horizontal or vertical line one axis is 0 / 0 = NaN, so use the other axis
+  if (denominator.x === 0) {
+    return numerator.y / denominator.y;
+  }
+  if (denominator.y === 0) {
+    return numerator.x / denominator.x;
+  }
   const x = numerator.x / denominator.x;
   const y = numerator.y / denominator.y;
   return Math.min(x, y);

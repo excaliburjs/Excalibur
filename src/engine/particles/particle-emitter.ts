@@ -132,9 +132,9 @@ export class ParticleEmitter extends Actor {
     let ranX = 0;
     let ranY = 0;
 
-    const angle = randomInRange(this.particle.minAngle || 0, this.particle.maxAngle || Math.PI * 2, this.random);
+    const angle = randomInRange(this.particle.minAngle ?? 0, this.particle.maxAngle ?? Math.PI * 2, this.random);
     const vel = randomInRange(this.particle.minSpeed || 0, this.particle.maxSpeed || 0, this.random);
-    const size = this.particle.startSize || randomInRange(this.particle.minSize || 5, this.particle.maxSize || 5, this.random);
+    const size = this.particle.startSize || randomInRange(this.particle.minSize ?? 5, this.particle.maxSize ?? 5, this.random);
     const dx = vel * Math.cos(angle);
     const dy = vel * Math.sin(angle);
 

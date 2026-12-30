@@ -14,13 +14,40 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Added
 
+- Added `ArenaPool.getWith(...args)` to get a pooled object built with arguments, for example `enemies.getWith(EnemyType.Rocket)`. A new instance gets the arguments from the builder and a reused one from the recycler; the argument types come from the builder's parameters, which need defaults since `get()` still builds without arguments (issue #3547)
+- Improved Coroutine typings that will eliminate some footguns that would have failed or been a bug at runtime
+  - Exported CoroutineYield and CoroutineIterator types so standalone generator functions and class methods can be cleanly typed without any
+  - Removed any from CoroutineGenerator yields so invalid yielded values are caught at compile time, and made CoroutineInstance extend Iterable<CoroutineYield> with readonly done and generator.
+  - Strongly typed thisArg so `this` is automatically inferred inside ex.coroutine(myObj, function* () { ... }) (including inside Actor/Scene subclasses) without needing this: any or .bind(this), and defaulted this to unknown when thisArg is omitted to catch accidental globalThis property access.
+  - Prevented passing an Engine as thisArg on the 2-argument overload (matching runtime behavior) and fixed overload dispatch so ex.coroutine(engine, engine, ...) works when binding an Engine as thisArg.
+
 
 ### Fixed
-
+- Fixed `actions.scaleTo` with a speed moving x in the wrong direction when x and y scale in opposite directions (issue #3980)
+- Fixed `Timer.getTimeRunning()` still counting the time from before `Timer.reset()` (issue #3995)
+- Fixed `CircleCollider.rayCast()` returning a hit at `Infinity` distance for a circle entirely behind the ray when no `max` is passed (issue #3895)
+- Fixed `PolygonCollider.contains` returning `false` for points level with a vertex, such as the center of a diamond, and for points on the left side of a polygon (issue #3966)
+- Fixed issue where MSAA + Postprocess would cause the screen to turn blue on Chrome/FF not Brave. MSAA needs to be flattend.
+- Fixed `ex.inverseLerpVector` and `ex.remapVector` returning `NaN` when the vectors are on a horizontal or vertical line (issue #3943)
+- Fixed `Screen` leaving the host page unable to scroll: the screen modes that fit the canvas to the window (`FillScreen`, `FitScreen`, `FitScreenAndFill`, `FitScreenAndZoom`) set `body.style.margin` and `body.style.overflow` and never put them back. `Screen.dispose()` now restores what the page had.
 - Fixed issue with multiline text where lines were drawn too close to together if lineHeight wasn't explicitly set
 - Fixed issue with JSON parse round tripping through JSON when null/NaN/Infinite
 - Fixed issue with GraphicsComponent serialization not correctly restoring graphics
 - Fixed issue where pressing the back or forward mouse button, a pen eraser, or any other unrecognized pointer button threw an error; these now report `PointerButton.Unknown` (#3923)
+- Fixed ex.coroutine(...) losing Engine.useEngine() scope on resumed 'preframe' and 'postframe' ticks (and manual .start() calls)
+- Fixed ex.coroutine(() => myGenerator(args)) arrow-function wrappers crashing at runtime (this is just a bug an not how generators can work **yet** in the browser spec)
+- Fixed coroutine.cancel() leaking scheduled clock callbacks and hanging await co
+- Fixed rejected yielded promises causing unhandled rejections and hanging coroutines
+- Fixed nested yield* child coroutines not reporting isRunning/isComplete or resolving done
+- Fixed explicit { autostart: true } being ignored when spawning a parallel coroutine from inside another coroutine
+- Fixed clamped negative yield delays to 0ms
+- Fixed duplicate .start() warnings logging [native code] instead of the generator function source.
+- Fixed issue where `getClosestLineBetween()` (and `Actor.within()`) on edges and polygons could return a line that was not the closest when the closest point was a segment endpoint
+- Fixed `ParticleEmitter` and `GpuParticleEmitter` ignoring an explicit `maxAngle: 0`, which sprayed particles over the full circle, and `ParticleEmitter` ignoring an explicit `minSize: 0` or `maxSize: 0`, which fell back to a size of 5 (issue #3973)
+- Fixed `ex.lerpAngle` and `actions.rotateTo(...)` turning the wrong way, then jumping to the target at the end, when the target angle was negative or larger than `2 * Math.PI`, for example an angle from `Math.atan2` (issue #3967)
+- Fixed setting `globalRotation` (and `body.rotation`) on a child of a rotated parent giving the wrong angle, because the parent rotation was added instead of subtracted (issue #3988)
+- Fixed `Camera.zoomOverTime()` ignoring its easing function, so zooms always used `easeInOutCubic`, and replacing the easing of a camera `move()` that was already running with it (issue #3981)
+- Fixed `CircleCollider.contains` ignoring the collider offset and the parent transform, which also broke `Actor.contains` and, with `pointer.useGraphicsBounds = false`, pointer events on those circles (issue #3997)
 
 ### Updates
 

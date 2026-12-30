@@ -50,4 +50,53 @@ describe('Excalibur Math', () => {
     expect(ex.sign(100)).toBe(1);
     expect(ex.sign(0)).toBe(0);
   });
+
+  it('can inverse lerp a vector on a diagonal line', () => {
+    expect(ex.inverseLerpVector(ex.vec(1, 1), ex.vec(5, 5), ex.vec(4, 4))).toBeCloseTo(0.75);
+  });
+
+  it('can inverse lerp a vector on a horizontal or vertical line', () => {
+    expect(ex.inverseLerpVector(ex.vec(0, 0), ex.vec(10, 0), ex.vec(5, 0))).toBeCloseTo(0.5);
+    expect(ex.inverseLerpVector(ex.vec(0, 3), ex.vec(0, -5), ex.vec(0, 1))).toBeCloseTo(0.25);
+  });
+
+  it('can remap a vector on a horizontal line', () => {
+    const result = ex.remapVector(ex.vec(0, 0), ex.vec(10, 0), ex.vec(0, 0), ex.vec(100, 0), ex.vec(5, 0));
+    expect(result.x).toBeCloseTo(50);
+    expect(result.y).toBeCloseTo(0);
+  });
+
+  describe('lerpAngle', () => {
+    // 270 degrees to -135 degrees, which is the same as 225 degrees
+    const start = (3 * Math.PI) / 2;
+    const end = (-3 * Math.PI) / 4;
+
+    it('can lerp to a negative angle via ShortestPath', () => {
+      // 45 degrees counterclockwise
+      expect(ex.lerpAngle(start, end, ex.RotationType.ShortestPath, 0.5)).toBeCloseTo((11 * Math.PI) / 8);
+      expect(ex.lerpAngle(start, end, ex.RotationType.ShortestPath, 1)).toBeCloseTo((5 * Math.PI) / 4);
+    });
+
+    it('can lerp to a negative angle via LongestPath', () => {
+      // 315 degrees clockwise
+      expect(ex.lerpAngle(start, end, ex.RotationType.LongestPath, 0.5)).toBeCloseTo((19 * Math.PI) / 8);
+      expect(ex.lerpAngle(start, end, ex.RotationType.LongestPath, 1)).toBeCloseTo((13 * Math.PI) / 4);
+    });
+
+    it('can lerp to a negative angle via Clockwise', () => {
+      expect(ex.lerpAngle(start, end, ex.RotationType.Clockwise, 0.5)).toBeCloseTo((19 * Math.PI) / 8);
+      expect(ex.lerpAngle(start, end, ex.RotationType.Clockwise, 1)).toBeCloseTo((13 * Math.PI) / 4);
+    });
+
+    it('can lerp to a negative angle via CounterClockwise', () => {
+      expect(ex.lerpAngle(start, end, ex.RotationType.CounterClockwise, 0.5)).toBeCloseTo((11 * Math.PI) / 8);
+      expect(ex.lerpAngle(start, end, ex.RotationType.CounterClockwise, 1)).toBeCloseTo((5 * Math.PI) / 4);
+    });
+
+    it('can lerp to an angle larger than 2PI via ShortestPath', () => {
+      // 45 degrees to 720 degrees, which is the same as 0 degrees, is 45 degrees counterclockwise
+      expect(ex.lerpAngle(Math.PI / 4, 4 * Math.PI, ex.RotationType.ShortestPath, 0.5)).toBeCloseTo(Math.PI / 8);
+      expect(ex.lerpAngle(Math.PI / 4, 4 * Math.PI, ex.RotationType.ShortestPath, 1)).toBeCloseTo(0);
+    });
+  });
 });

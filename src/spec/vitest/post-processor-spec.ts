@@ -173,6 +173,41 @@ describe('A PostProcessor', () => {
       context.dispose();
     });
 
+    it('resolves MSAA correctly with an opaque canvas (no transparency)', () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 16;
+      canvas.height = 16;
+      // MSAA is on by default, the opaque drawing buffer is RGB8 while framebuffer textures are RGBA8,
+      // the MSAA resolve must not blit between mismatched formats
+      const context = new ex.ExcaliburGraphicsContextWebGL({
+        canvasElement: canvas,
+        backgroundColor: ex.Color.White,
+        antialiasing: false,
+        enableTransparency: false,
+        snapToPixel: true
+      });
+      const passThrough = `#version 300 es
+        precision mediump float;
+        in vec2 v_uv;
+        uniform sampler2D u_image;
+        out vec4 fragColor;
+        void main() { fragColor = texture(u_image, v_uv); }`;
+      context.addPostProcessor(new ex.ShaderPipelinePostProcessor({ passes: [passThrough] }));
+
+      context.beginDrawLifecycle();
+      context.clear();
+      context.flush();
+      context.endDrawLifecycle();
+
+      const gl = context.__gl;
+      expect(gl.getError()).toBe(gl.NO_ERROR);
+      const pixel = new Uint8Array(4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(8, 8, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      expect(Array.from(pixel)).toEqual([255, 255, 255, 255]);
+      context.dispose();
+    });
+
     it('applies a fullscreen 2-pass tint pipeline end to end', () => {
       const { context } = createContext(4, 4);
       // paint the frame solid white then run red-channel and green-channel passes

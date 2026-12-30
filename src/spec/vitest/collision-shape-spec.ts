@@ -11,10 +11,14 @@ describe('Collision Shape', () => {
     let circle: ex.CircleCollider;
     let actor: ex.Actor;
 
-    beforeEach(async () => {
-      engine = TestUtils.engine({
-        backgroundColor: ex.Color.ExcaliburBlue
-      });
+    beforeEach(async (ctx) => {
+      const flags = ctx.task.name.includes('@visual') ? [] : ['use-canvas-context'];
+      engine = TestUtils.engine(
+        {
+          backgroundColor: ex.Color.ExcaliburBlue
+        },
+        flags
+      );
       scene = new ex.Scene();
       engine.add('test', scene);
       await engine.goToScene('test');
@@ -174,6 +178,23 @@ describe('Collision Shape', () => {
       expect(circle.contains(pointJustOutside)).toBe(false);
     });
 
+    it('can contain points with an offset', () => {
+      circle.offset = ex.vec(50, 0);
+      actor.pos = ex.vec(100, 100);
+
+      expect(circle.contains(ex.vec(150, 100))).toBe(true);
+      expect(circle.contains(ex.vec(100, 100))).toBe(false);
+    });
+
+    it('can contain points on a child actor', () => {
+      const parent = new ex.Actor({ pos: ex.vec(200, 0), rotation: Math.PI / 2 });
+      parent.addChild(actor);
+      actor.pos = ex.vec(100, 0);
+
+      expect(circle.contains(ex.vec(200, 100))).toBe(true);
+      expect(circle.contains(ex.vec(100, 0))).toBe(false);
+    });
+
     it('can be raycast against', () => {
       const ray = new ex.Ray(new ex.Vector(-100, 0), ex.Vector.Right.clone());
       const rayTangent = new ex.Ray(new ex.Vector(-100, 10), ex.Vector.Right.clone());
@@ -207,6 +228,17 @@ describe('Collision Shape', () => {
 
       expect(point.x).toBe(10);
       expect(point.y).toBe(0);
+    });
+
+    it('does not hit a circle entirely behind the ray', () => {
+      const circle = new ex.CircleCollider({
+        offset: ex.vec(-10, 0),
+        radius: 1
+      });
+      const ray = new ex.Ray(ex.vec(0, 0), ex.Vector.Right.clone());
+
+      expect(circle.rayCast(ray)).toBe(null);
+      expect(circle.rayCast(ray, 100)).toBe(null);
     });
 
     it('can be raycast at a tangent', () => {
@@ -478,10 +510,14 @@ describe('Collision Shape', () => {
   describe('a ConvexPolygon', () => {
     let engine: ex.Engine;
     let scene: ex.Scene;
-    beforeEach(async () => {
-      engine = TestUtils.engine({
-        backgroundColor: ex.Color.ExcaliburBlue
-      });
+    beforeEach(async (ctx) => {
+      const flags = ctx.task.name.includes('@visual') ? [] : ['use-canvas-context'];
+      engine = TestUtils.engine(
+        {
+          backgroundColor: ex.Color.ExcaliburBlue
+        },
+        flags
+      );
       scene = new ex.Scene();
       engine.addScene('test', scene);
       await engine.goToScene('test');
@@ -778,6 +814,44 @@ describe('Collision Shape', () => {
       expect(polyA.contains(pointOutside)).toBe(false);
     });
 
+    it('should detect contained points level with a vertex', () => {
+      const diamond = new ex.PolygonCollider({
+        points: [ex.vec(0, -10), ex.vec(10, 0), ex.vec(0, 10), ex.vec(-10, 0)]
+      });
+
+      expect(diamond.contains(ex.vec(0, 0))).toBe(true);
+      expect(diamond.contains(ex.vec(-5, 0))).toBe(true);
+      expect(diamond.contains(ex.vec(5, 0))).toBe(true);
+      expect(diamond.contains(ex.vec(-11, 0))).toBe(false);
+      expect(diamond.contains(ex.vec(11, 0))).toBe(false);
+
+      const hexagon = new ex.PolygonCollider({
+        points: [ex.vec(0, -10), ex.vec(8, -5), ex.vec(8, 5), ex.vec(0, 10), ex.vec(-8, 5), ex.vec(-8, -5)]
+      });
+
+      expect(hexagon.contains(ex.vec(0, 5))).toBe(true);
+      expect(hexagon.contains(ex.vec(0, -5))).toBe(true);
+      expect(hexagon.contains(ex.vec(-9, 5))).toBe(false);
+
+      const triangle = new ex.PolygonCollider({
+        points: [ex.vec(4, 4), ex.vec(-2, -1), ex.vec(-1, -5)]
+      });
+
+      expect(triangle.contains(ex.vec(-6, -1))).toBe(false);
+    });
+
+    it('should detect points on every side of a box as contained', () => {
+      const box = new ex.PolygonCollider({
+        points: [ex.vec(-5, -5), ex.vec(5, -5), ex.vec(5, 5), ex.vec(-5, 5)]
+      });
+
+      expect(box.contains(ex.vec(-5, 0))).toBe(true);
+      expect(box.contains(ex.vec(5, 0))).toBe(true);
+      expect(box.contains(ex.vec(0, -5))).toBe(true);
+      expect(box.contains(ex.vec(0, 5))).toBe(true);
+      expect(box.contains(ex.vec(-5.1, 0))).toBe(false);
+    });
+
     it('can calculate the closest face to a point', () => {
       const polyA = new ex.PolygonCollider({
         offset: ex.Vector.Zero.clone(),
@@ -909,6 +983,16 @@ describe('Collision Shape', () => {
       expect(line.getEdge().dot(ex.Vector.Right), 'Line from polygon to polygon should be away from polygon').toBeGreaterThan(0);
     });
 
+    it('can calculate the distance to a polygon whose closest point is a vertex', () => {
+      const box = ex.Colliders.Polygon([ex.vec(0, 0), ex.vec(10, 0), ex.vec(10, -1), ex.vec(0, -1)]);
+      const triangle = ex.Colliders.Polygon([ex.vec(5, 1), ex.vec(15, 3), ex.vec(15, 4)]);
+
+      const line = box.getClosestLineBetween(triangle);
+
+      expect(line.getLength()).toBeCloseTo(1);
+      expect(line.end).toBeVector(ex.vec(5, 1));
+    });
+
     it('can calculate the distance to another edge', () => {
       const poly = ex.Colliders.Box(40, 40, ex.Vector.Half, new ex.Vector(100, 100));
 
@@ -934,10 +1018,14 @@ describe('Collision Shape', () => {
       engine = null as any;
     });
 
-    beforeEach(async () => {
-      engine = TestUtils.engine({
-        backgroundColor: ex.Color.ExcaliburBlue
-      });
+    beforeEach(async (ctx) => {
+      const flags = ctx.task.name.includes('@visual') ? [] : ['use-canvas-context'];
+      engine = TestUtils.engine(
+        {
+          backgroundColor: ex.Color.ExcaliburBlue
+        },
+        flags
+      );
       scene = new ex.Scene();
       engine.addScene('test', scene);
       await engine.goToScene('test');
@@ -1140,6 +1228,22 @@ describe('Collision Shape', () => {
 
       expect(line.getLength()).toBe(100);
       expect(line.getEdge().dot(ex.Vector.Right), 'Line from circle to edge should be away from circle').toBeGreaterThan(0);
+    });
+
+    it('can calculate the distance to another edge when the closest point is an endpoint', () => {
+      // the infinite lines meet at (0, 0), but the closest points are (5, 0) and the ramp's lowest corner (5, 1)
+      const floor = new ex.EdgeCollider({ begin: ex.vec(0, 0), end: ex.vec(10, 0) });
+      const ramp = new ex.EdgeCollider({ begin: ex.vec(5, 1), end: ex.vec(15, 3) });
+
+      const line = floor.getClosestLineBetween(ramp);
+
+      expect(line.begin).toBeVector(ex.vec(5, 0));
+      expect(line.end).toBeVector(ex.vec(5, 1));
+      expect(line.getLength()).toBeCloseTo(1);
+
+      const floorActor = new ex.Actor({ pos: ex.vec(0, 0), collider: floor });
+      const rampActor = new ex.Actor({ pos: ex.vec(0, 0), collider: ramp });
+      expect(floorActor.within(rampActor, 2)).toBe(true);
     });
 
     it('can collide with a circle center edge', () => {

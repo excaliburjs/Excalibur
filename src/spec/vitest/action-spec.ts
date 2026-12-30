@@ -8,7 +8,7 @@ describe('Action', () => {
   let scene: ex.Scene;
 
   beforeEach(async () => {
-    engine = TestUtils.engine({ width: 100, height: 100 });
+    engine = TestUtils.engine({ width: 100, height: 100 }, ['use-canvas-context']);
 
     actor = new ex.Actor();
     scene = new ex.Scene();
@@ -30,6 +30,23 @@ describe('Action', () => {
   });
 
   describe('flash', () => {
+    beforeEach(async () => {
+      engine.stop();
+      engine.dispose();
+      engine = TestUtils.engine({ width: 100, height: 100 });
+
+      actor = new ex.Actor();
+      scene = new ex.Scene();
+      scene.add(actor);
+      engine.addScene('test', scene);
+      await engine.goToScene('test');
+      await engine.start();
+      const clock = engine.clock as ex.TestClock;
+      clock.step(100);
+
+      vi.spyOn(scene, 'draw');
+      engine.stop();
+    });
     it('restores the previous material when the flash completes', () => {
       const userMaterial = engine.graphicsContext.createMaterial({
         name: 'user-material',
@@ -1401,6 +1418,37 @@ describe('Action', () => {
       expect(actor.angularVelocity).toBe(0);
     });
 
+    it('can be rotated to a negative angle at a speed via Clockwise', () => {
+      // 270 degrees to -135 degrees (same as 225 degrees) clockwise is a 315 degree turn
+      actor.rotation = (3 * Math.PI) / 2;
+
+      actor.actions.rotateTo((-3 * Math.PI) / 4, Math.PI / 2, ex.RotationType.Clockwise);
+
+      scene.update(engine, 3000);
+      expect(actor.rotation).toBeCloseTo(Math.PI);
+
+      scene.update(engine, 1000);
+      expect(actor.rotation).toBeCloseTo((5 * Math.PI) / 4);
+      expect(actor.angularVelocity).toBe(0);
+    });
+
+    it('(with options) can be rotated to a negative angle via ShortestPath', () => {
+      // 270 degrees to -135 degrees (same as 225 degrees) is a 45 degree counterclockwise turn
+      actor.rotation = (3 * Math.PI) / 2;
+
+      actor.actions.rotateTo({ angle: (-3 * Math.PI) / 4, duration: 1000 });
+
+      scene.update(engine, 500);
+      expect(actor.rotation).toBeCloseTo((11 * Math.PI) / 8);
+
+      scene.update(engine, 500);
+      expect(actor.rotation).toBeCloseTo((5 * Math.PI) / 4);
+
+      scene.update(engine, 500);
+      expect(actor.rotation).toBeCloseTo((5 * Math.PI) / 4);
+      expect(actor.angularVelocity).toBe(0);
+    });
+
     it('can be stopped', () => {
       expect(actor.rotation).toBe(0);
 
@@ -1788,6 +1836,18 @@ describe('Action', () => {
 
       expect(actor.scale.x).toBe(2);
       expect(actor.scale.y).toBe(2.5);
+    });
+
+    it('scales x and y in opposite directions at a speed', () => {
+      actor.actions.scaleTo(ex.vec(1.5, 0.75), ex.vec(0.5, 0.25));
+      scene.update(engine, 500);
+
+      expect(actor.scale.x).toBe(1.25);
+      expect(actor.scale.y).toBe(0.875);
+
+      scene.update(engine, 500);
+      expect(actor.scale.x).toBe(1.5);
+      expect(actor.scale.y).toBe(0.75);
     });
 
     it('can be stopped', () => {

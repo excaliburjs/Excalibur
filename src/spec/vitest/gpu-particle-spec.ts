@@ -367,4 +367,29 @@ describe('A GPU particle', () => {
     expect(particleData[20 * stride + 1]).toBe(0);
     expect(engine.currentScene.actors.length).toBe(1);
   });
+
+  it('respects an explicit maxAngle of 0 instead of spraying in every direction', () => {
+    const emitter = new ex.GpuParticleEmitter({
+      particle: {
+        transform: ex.ParticleTransform.Local,
+        minSpeed: 100,
+        maxSpeed: 100,
+        minAngle: 0,
+        maxAngle: 0
+      },
+      pos: new ex.Vector(0, 0),
+      isEmitting: false,
+      emitterType: ex.EmitterType.Rectangle,
+      random: new ex.Random(1337)
+    });
+    engine.add(emitter);
+    emitter.emitParticles(10);
+    const particleData = (emitter.renderer as any)._particleData as Float32Array;
+    const stride = (emitter.renderer as any)._numInputFloats as number;
+    for (let i = 0; i < 10; i++) {
+      // velocity is stored after the position: [x, y, dx, dy, ...]
+      expect(particleData[i * stride + 2]).toBeCloseTo(100);
+      expect(particleData[i * stride + 3]).toBeCloseTo(0);
+    }
+  });
 });

@@ -92,11 +92,14 @@ export class Transform {
   }
 
   set globalRotation(rotation: number) {
-    let inverseRotation = 0;
+    let localRotation = rotation;
     if (this.parent) {
-      inverseRotation = this.parent.globalRotation;
+      const parentRotation = this.parent.globalRotation;
+      // a mirrored parent flips the turn direction of its children
+      const isParentMirrored = this.parent.matrix.determinant() < 0;
+      localRotation = isParentMirrored ? parentRotation - rotation : rotation - parentRotation;
     }
-    const canonRotation = canonicalizeAngle(rotation + inverseRotation);
+    const canonRotation = canonicalizeAngle(localRotation);
     if (canonRotation !== this._rotation) {
       this.flagDirty();
     }

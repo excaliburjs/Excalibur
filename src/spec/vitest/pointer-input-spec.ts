@@ -29,9 +29,12 @@ describe('A pointer', () => {
   }
 
   beforeEach(async () => {
-    engine = TestUtils.engine({
-      pointerScope: ex.PointerScope.Document
-    });
+    engine = TestUtils.engine(
+      {
+        pointerScope: ex.PointerScope.Document
+      },
+      ['use-canvas-context']
+    );
     await TestUtils.runToReady(engine);
 
     const clock = engine.clock as ex.TestClock;
@@ -206,6 +209,23 @@ describe('A pointer', () => {
     executeMouseEvent('pointerdown', <any>document, null as any, Math.cos(0) * 50.1, 0);
     engine.currentScene.update(engine, 0);
     expect(pointerSpy).not.toHaveBeenCalledWith(ex.vec(Math.cos(0) * 50.1, 0));
+  });
+
+  it('should dispatch events on the circle collider of a child actor', () => {
+    const pointerSpy = vi.fn();
+
+    const parent = new ex.Actor({ x: 100, y: 100 });
+    const child = new ex.Actor({ x: 50, y: 0, radius: 20 });
+    child.pointer.useGraphicsBounds = false;
+    child.on('pointerdown', (e) => {
+      pointerSpy(e.worldPos);
+    });
+    parent.addChild(child);
+    engine.add(parent);
+
+    executeMouseEvent('pointerdown', <any>document, null as any, 150, 100);
+    engine.currentScene.update(engine, 0);
+    expect(pointerSpy).toHaveBeenCalledWith(ex.vec(150, 100));
   });
 
   it('should not dispatch canceled events to the top level', () => {
