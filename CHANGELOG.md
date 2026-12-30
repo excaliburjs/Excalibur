@@ -24,6 +24,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 - Fixed `ex.Gif` drawing wrong frames for gifs whose frames only store what changed. The disposal method of a frame was applied before the frame itself was drawn instead of before the next one, which left ghosts of old frames or made the rest of the picture disappear
+- Fixed `Timer.getTimeRunning()` still counting the time from before `Timer.reset()` (issue #3995)
 - Fixed `CircleCollider.rayCast()` returning a hit at `Infinity` distance for a circle entirely behind the ray when no `max` is passed (issue #3895)
 - Fixed `PolygonCollider.contains` returning `false` for points level with a vertex, such as the center of a diamond, and for points on the left side of a polygon (issue #3966)
 - Fixed issue where MSAA + Postprocess would cause the screen to turn blue on Chrome/FF not Brave. MSAA needs to be flattend.
@@ -43,6 +44,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 - Fixed issue where `getClosestLineBetween()` (and `Actor.within()`) on edges and polygons could return a line that was not the closest when the closest point was a segment endpoint
 - Fixed `ParticleEmitter` and `GpuParticleEmitter` ignoring an explicit `maxAngle: 0`, which sprayed particles over the full circle, and `ParticleEmitter` ignoring an explicit `minSize: 0` or `maxSize: 0`, which fell back to a size of 5 (issue #3973)
 - Fixed `ex.lerpAngle` and `actions.rotateTo(...)` turning the wrong way, then jumping to the target at the end, when the target angle was negative or larger than `2 * Math.PI`, for example an angle from `Math.atan2` (issue #3967)
+- Fixed setting `globalRotation` (and `body.rotation`) on a child of a rotated parent giving the wrong angle, because the parent rotation was added instead of subtracted (issue #3988)
 
 ### Updates
 
