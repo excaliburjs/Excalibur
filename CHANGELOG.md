@@ -23,6 +23,7 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 
 ### Fixed
+- Fixed `actions.scaleTo` with a speed moving x in the wrong direction when x and y scale in opposite directions (issue #3980)
 - Fixed `Timer.getTimeRunning()` still counting the time from before `Timer.reset()` (issue #3995)
 - Fixed `CircleCollider.rayCast()` returning a hit at `Infinity` distance for a circle entirely behind the ray when no `max` is passed (issue #3895)
 - Fixed `PolygonCollider.contains` returning `false` for points level with a vertex, such as the center of a diamond, and for points on the left side of a polygon (issue #3966)
