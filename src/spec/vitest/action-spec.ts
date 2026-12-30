@@ -1838,6 +1838,18 @@ describe('Action', () => {
       expect(actor.scale.y).toBe(2.5);
     });
 
+    it('scales x and y in opposite directions at a speed', () => {
+      actor.actions.scaleTo(ex.vec(1.5, 0.75), ex.vec(0.5, 0.25));
+      scene.update(engine, 500);
+
+      expect(actor.scale.x).toBe(1.25);
+      expect(actor.scale.y).toBe(0.875);
+
+      scene.update(engine, 500);
+      expect(actor.scale.x).toBe(1.5);
+      expect(actor.scale.y).toBe(0.75);
+    });
+
     it('can be stopped', () => {
       expect(actor.scale.x).toBe(1);
       expect(actor.scale.y).toBe(1);

@@ -190,6 +190,17 @@ describe('A Timer', () => {
     expect(timer!.getTimeRunning()).toEqual(372);
   });
 
+  it('starts counting how long it has been running again after a reset', () => {
+    timer!.start();
+    timer!.update(372);
+
+    timer!.reset();
+    expect(timer!.getTimeRunning()).toEqual(0);
+
+    timer!.update(10);
+    expect(timer!.getTimeRunning()).toEqual(10);
+  });
+
   it('can be canceled', () => {
     const timerSpy = vi.fn();
     timer = new ex.Timer({

@@ -212,6 +212,7 @@ export class Timer {
 
     this._complete = false;
     this._elapsedTime = 0;
+    this._totalTimeAlive = 0;
     this._numberOfTicks = 0;
   }
 
