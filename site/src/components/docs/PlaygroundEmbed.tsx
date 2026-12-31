@@ -11,7 +11,10 @@ type Props = {
 
 const rootStyle = {
   width: '100%',
-  maxWidth: '640px',
+  // Samples are authored at 600x400 (3:2). Keep the embed at 600px wide so the
+  // FillContainer preview resolution matches the world size; a wider embed leaves
+  // an unfilled strip of background on the right of the game.
+  maxWidth: '600px',
   borderRadius: '12px',
   outline: '1px solid var(--ifm-color-emphasis-300)',
   outlineOffset: '4px',

@@ -1,9 +1,11 @@
+import { assetPath } from '../utils/asset-path';
+
 export default `
 import * as ex from 'excalibur';
 console.log('hello, world');
   
 const resources = {
-    spritesheet: new ex.ImageSource('${import.meta.env.VITE_PLAYGROUND_PATH}/player-run.png'),
+    spritesheet: new ex.ImageSource('${assetPath}/player-run.png'),
 } as const;
 
 const loader = new ex.DefaultLoader();

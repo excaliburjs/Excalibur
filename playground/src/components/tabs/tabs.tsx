@@ -11,10 +11,11 @@ type Props = {
     value: string;
     content: ReactNode;
   }>;
+  listAction?: ReactNode;
 };
 
 export function Tabs(props: Props) {
-  const { items, value, onChange } = props;
+  const { items, value, onChange, listAction } = props;
   return (
     <TabsPrimitive.Root className={styles.root} value={value} onValueChange={onChange}>
       <TabsPrimitive.List className={styles.list}>
@@ -23,6 +24,7 @@ export function Tabs(props: Props) {
             {item.label}
           </TabsPrimitive.Tab>
         ))}
+        {listAction && <div className={styles.listAction}>{listAction}</div>}
       </TabsPrimitive.List>
       <div className={styles.panelViewport}>
         {items.map((item) => (

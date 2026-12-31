@@ -1,9 +1,11 @@
+import { assetPath } from '../utils/asset-path';
+
 export default `
 import * as ex from 'excalibur';
 console.log('hello, world');
 
 const resources = {
-    sound: new ex.Sound('${import.meta.env.VITE_PLAYGROUND_PATH}/rpg-audio/audio/handleCoins.ogg'),
+    sound: new ex.Sound('${assetPath}/rpg-audio/audio/handleCoins.ogg'),
 } as const;
 
 const loader = new ex.Loader(Object.values(resources));
