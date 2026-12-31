@@ -19,6 +19,14 @@
   z-index: 1;
 }
 
+.listAction {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  padding-inline: 8px;
+}
+
 .tab {
   align-items: center;
   background: none;

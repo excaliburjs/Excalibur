@@ -9,18 +9,16 @@ type Props = {
   mount?: 'immediately' | 'visible';
 };
 
-const wrapperStyle = {
-  width: '100%',
-  maxWidth: '600px',
-  margin: '60px auto',
-  textAlign: 'center'
-};
-
 const rootStyle = {
   width: '100%',
+  // Samples are authored at 600x400 (3:2). Keep the embed at 600px wide so the
+  // FillContainer preview resolution matches the world size; a wider embed leaves
+  // an unfilled strip of background on the right of the game.
+  maxWidth: '600px',
   borderRadius: '12px',
   outline: '1px solid var(--ifm-color-emphasis-300)',
   outlineOffset: '4px',
+  margin: '60px auto',
   display: 'block',
   height: '900px',
   border: 0,
@@ -35,21 +33,15 @@ const iframeStyle = {
   overflow: 'hidden'
 };
 
-const openLinkStyle = {
-  marginTop: '16px'
-};
-
 export default (props: Props) => {
   const { autoplay = true, code, title, mount = 'immediately' } = props;
 
   const [isReady, setIsReady] = useState(mount === 'immediately');
   const ref = useRef<HTMLDivElement>(null);
 
-  const encoded = lz.compressToEncodedURIComponent(code);
-
   const params = new URLSearchParams({
     embed: 'true',
-    code: encoded
+    code: lz.compressToEncodedURIComponent(code)
   });
 
   const { siteConfig } = useDocusaurusContext();
@@ -61,12 +53,6 @@ export default (props: Props) => {
   }
 
   const src = `${playgroundUrl}/?${params.toString()}`;
-
-  const fullParams = new URLSearchParams({ code: encoded });
-  if (autoplay) {
-    fullParams.set('autoplay', 'true');
-  }
-  const fullUrl = `${playgroundUrl}/?${fullParams.toString()}`;
 
   useEffect(() => {
     if (mount !== 'visible') {
@@ -96,18 +82,8 @@ export default (props: Props) => {
   }, [mount]);
 
   return (
-    <div style={wrapperStyle}>
-      <div ref={ref} style={rootStyle}>
-        {isReady ? <iframe src={src} style={iframeStyle} title={title} /> : null}
-      </div>
-      <a
-        href={fullUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="button button--outline button--sm"
-        style={openLinkStyle}>
-        Open in Playground ↗
-      </a>
+    <div ref={ref} style={rootStyle}>
+      {isReady ? <iframe src={src} style={iframeStyle} title={title} /> : null}
     </div>
   );
 };

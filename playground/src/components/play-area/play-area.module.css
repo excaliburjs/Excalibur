@@ -8,11 +8,39 @@
   display: block;
 }
 
-.restart {
-  position: absolute;
-  right: 8px;
-  top: 4px;
-  z-index: 2;
+.openLink {
+  align-items: center;
+  border: 1px solid var(--color-zinc-700);
+  border-radius: 4px;
+  color: var(--color-zinc-100);
+  display: inline-flex;
+  font-family: var(--font-family);
+  font-size: 11px;
+  height: 28px;
+  padding: 0 10px;
+  text-decoration: none;
+  transition:
+    background-color 200ms,
+    color 200ms;
+  white-space: nowrap;
+
+  &:hover {
+    background-color: var(--color-zinc-800);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-zinc-700);
+    outline-offset: 2px;
+  }
+
+  :global(html[data-theme='light']) & {
+    border-color: var(--color-zinc-600);
+    color: var(--color-zinc-900);
+
+    &:hover {
+      background-color: var(--color-zinc-200);
+    }
+  }
 }
 
 .spinner {
