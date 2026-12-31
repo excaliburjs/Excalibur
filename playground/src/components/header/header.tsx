@@ -1,3 +1,4 @@
+import { assetPath } from '../../utils/asset-path';
 import { Button } from '../button/button';
 import { Moon } from '../icons/moon';
 import { shareCode } from '../../utils/share';
@@ -28,7 +29,7 @@ export function Header(props: Props) {
         <div className={styles.left}>
           <img
             className={styles.logo}
-            src={`${import.meta.env.VITE_PLAYGROUND_PATH}${isLightMode ? '/logo@2x.png' : '/logo-white@2x.png'}`}
+            src={`${assetPath}${isLightMode ? '/logo@2x.png' : '/logo-white@2x.png'}`}
             alt="Excalibur Playground"
           />
           <span className="sr-only">Excalibur Playground</span>

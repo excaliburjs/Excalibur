@@ -1,9 +1,11 @@
+import { assetPath } from '../utils/asset-path';
+
 export default `
 import * as ex from 'excalibur';
 console.log('hello, world');
 
 const resources = {
-    tilemap: new ex.ImageSource('${import.meta.env.VITE_PLAYGROUND_PATH}/tiny-town/tilemap/tilemap.png'),
+    tilemap: new ex.ImageSource('${assetPath}/tiny-town/tilemap/tilemap.png'),
 } as const;
 
 const loader = new ex.DefaultLoader();
