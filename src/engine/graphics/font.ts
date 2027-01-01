@@ -73,6 +73,7 @@ export class Font extends Graphic implements FontRenderer {
       +(this.shadow?.offset?.x ?? 0),
       +(this.shadow?.offset?.y ?? 0),
       +this.padding,
+      +this.quality,
       +this.smoothing,
       +this.lineWidth,
       +this.lineDash.reduce((a, b) => a + b, 0),
@@ -198,14 +199,22 @@ export class Font extends Graphic implements FontRenderer {
     ex.restore();
   }
 
-  public render(ex: ExcaliburGraphicsContext, text: string, colorOverride: Color, x: number, y: number, maxWidth?: number) {
-    const textInstance = FontCache.getTextInstance(text, this, colorOverride);
+  public render(
+    ex: ExcaliburGraphicsContext,
+    text: string,
+    colorOverride: Color,
+    x: number,
+    y: number,
+    maxWidth?: number,
+    visibleCharacters?: number
+  ) {
+    const textInstance = FontCache.getTextInstance(text, this, colorOverride, maxWidth);
 
     // Apply affine transformations
     this._textBounds = textInstance.dimensions!;
     this._preDraw(ex, x, y);
 
-    textInstance.render(ex, x, y, maxWidth);
+    textInstance.render(ex, x, y, maxWidth, visibleCharacters);
 
     this._postDraw(ex);
   }

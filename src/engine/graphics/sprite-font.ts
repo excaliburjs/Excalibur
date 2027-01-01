@@ -59,8 +59,8 @@ export class SpriteFont extends Graphic implements FontRenderer {
     this.lineHeight = lineHeight ?? this.lineHeight;
   }
 
-  protected _getCharacterSprites(text: string): Sprite[] {
-    const results: Sprite[] = [];
+  protected _getCharacterSprites(text: string): (Sprite | null)[] {
+    const results: (Sprite | null)[] = [];
     // handle case insensitive
     const textToRender = this.caseInsensitive ? text.toLocaleLowerCase() : text;
     const alphabet = this.caseInsensitive ? this.alphabet.toLocaleLowerCase() : this.alphabet;
@@ -77,12 +77,12 @@ export class SpriteFont extends Graphic implements FontRenderer {
       }
 
       const letterSprite = this.spriteSheet.sprites[spriteIndex];
-      if (letterSprite) {
-        results.push(letterSprite);
-      } else {
+      if (!letterSprite) {
         this._logger.warnOnce(`SpriteFont - Cannot find sprite for '${letter}' at index '${spriteIndex}' in configured SpriteSheet`);
         this._logger.warnOnce('There maybe be more issues in the SpriteFont configuration. No additional warnings will be logged.');
       }
+      // Keep alignment with source characters, null for missing sprites
+      results.push(letterSprite ?? null);
     }
     return results;
   }
@@ -96,30 +96,53 @@ export class SpriteFont extends Graphic implements FontRenderer {
     let width = 0;
     let height = 0;
     for (const sprite of sprites) {
+      if (!sprite) {
+        continue;
+      }
       width += sprite.width + this.spacing;
       height = Math.max(height, sprite.height);
     }
     return BoundingBox.fromDimension(width * this.scale.x, height * lines.length * this.scale.y, Vector.Zero);
   }
 
-  protected _drawImage(ex: ExcaliburGraphicsContext, x: number, y: number, maxWidth?: number): void {
+  protected _drawImage(ex: ExcaliburGraphicsContext, x: number, y: number, maxWidth?: number, visibleCharacters: number = Infinity): void {
     let xCursor = 0;
     let yCursor = 0;
     let height = 0;
+    let charIndex = 0;
     const lines = this._getLinesFromText(this._text, maxWidth);
     for (const line of lines) {
-      for (const sprite of this._getCharacterSprites(line)) {
-        // draw it in the right spot and increase the cursor by sprite width
-        sprite.draw(ex, x + xCursor, y + yCursor);
+      // Full layout preserved; only visible sprites drawn
+      const visibleInLine = Math.max(0, Math.min(line.length, visibleCharacters - charIndex));
+      const sprites = this._getCharacterSprites(line);
+      // Lowercasing can change length; fully visible lines draw everything
+      const drawCount = visibleInLine >= line.length ? sprites.length : visibleInLine;
+      for (let i = 0; i < sprites.length; i++) {
+        const sprite = sprites[i];
+        if (!sprite) {
+          continue;
+        }
+        if (i < drawCount) {
+          sprite.draw(ex, x + xCursor, y + yCursor);
+        }
+        // Advance cursor even for hidden sprites
         xCursor += sprite.width + this.spacing;
         height = Math.max(height, sprite.height);
+      }
+      charIndex += line.length;
+      // Count original newlines only, not wrap-inserted ones
+      if (this._text[charIndex] === '\n') {
+        charIndex++;
+      }
+      if (charIndex >= visibleCharacters) {
+        break;
       }
       xCursor = 0;
       yCursor += this.lineHeight ?? height;
     }
   }
 
-  render(ex: ExcaliburGraphicsContext, text: string, _color: any, x: number, y: number, maxWidth?: number) {
+  render(ex: ExcaliburGraphicsContext, text: string, _color: any, x: number, y: number, maxWidth?: number, visibleCharacters?: number) {
     // SpriteFont doesn't support _color, yet...
     this._text = text;
     const bounds = this.measureText(text, maxWidth);
@@ -129,13 +152,13 @@ export class SpriteFont extends Graphic implements FontRenderer {
       ex.save();
       ex.translate(this.shadow.offset.x, this.shadow.offset.y);
       this._preDraw(ex, x, y);
-      this._drawImage(ex, 0, 0, maxWidth);
+      this._drawImage(ex, 0, 0, maxWidth, visibleCharacters);
       this._postDraw(ex);
       ex.restore();
     }
 
     this._preDraw(ex, x, y);
-    this._drawImage(ex, 0, 0, maxWidth);
+    this._drawImage(ex, 0, 0, maxWidth, visibleCharacters);
     this._postDraw(ex);
   }
 
@@ -179,7 +202,7 @@ export class SpriteFont extends Graphic implements FontRenderer {
 
         // Update the array with our new values
         lines[i] = line;
-        lines[i + 1] = newLine;
+        lines.splice(i + 1, 0, newLine);
       }
     }
 
