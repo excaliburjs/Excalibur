@@ -39,7 +39,7 @@
     "lz-string": "^1.5.0",
     "marked": "^9.1.6",
     "marked-smartypants": "^1.1.5",
-    "mermaid": "12.2.0",
+    "mermaid": "12.4.1",
     "prism-react-renderer": "^2.4.0",
     "raw-loader": "^4.0.2",
     "react": "^18.3.1",
