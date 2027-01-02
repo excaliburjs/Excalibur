@@ -303,45 +303,29 @@ export class SparseHashGridCollisionProcessor implements CollisionProcessor {
     }
   }
 
-  private _canCollide(colliderA: HashColliderProxy, colliderB: HashColliderProxy) {
-    // dormant pairs keep their last contact instead of being detected again, checked first because in a settled
-    // scene nearly every candidate pair is dormant
-    if (Pair.isDormant(colliderA.body, colliderB.body)) {
+  /**
+   * Assumes `proxy` was already filtered by `broadphase()` (active owner, non-zero bounds, awake non-Fixed/PreventCollision body)
+   * and `other !== proxy`.
+   */
+  private _canCollide(proxy: HashColliderProxy, other: HashColliderProxy) {
+    // Dead or same owner (composite colliders) do not collide
+    if (!other.owner || !other.owner.isActive || proxy.owner.id === other.owner.id) {
       return false;
     }
 
-    // Prevent self collision
-    if (colliderA.collider.id === colliderB.collider.id) {
+    // Zero dimension bounds don't collide
+    if (other.hasZeroBounds) {
       return false;
     }
 
-    // Colliders with the same owner do not collide (composite colliders)
-    if (colliderA.owner && colliderB.owner && colliderA.owner.id === colliderB.owner.id) {
+    // PreventCollision or missing body cannot collide
+    const otherBody = other.body;
+    if (!otherBody || otherBody.collisionType === CollisionType.PreventCollision) {
       return false;
     }
 
-    // if the pair has a member with zero dimension don't collide
-    if (colliderA.hasZeroBounds || colliderB.hasZeroBounds) {
-      return false;
-    }
-
-    // If both are in the same collision group short circuit
-    if (colliderA.body && colliderB.body && !colliderA.body.group.canCollide(colliderB.body.group)) {
-      return false;
-    }
-
-    // if both are fixed short circuit
-    if (colliderA.collisionType === CollisionType.Fixed && colliderB.collisionType === CollisionType.Fixed) {
-      return false;
-    }
-
-    // if the either is prevent collision short circuit
-    if (colliderA.collisionType === CollisionType.PreventCollision || colliderB.collisionType === CollisionType.PreventCollision) {
-      return false;
-    }
-
-    // if either is dead short circuit
-    if (!colliderA.owner.isActive || !colliderB.owner.isActive) {
+    // Collision group filter
+    if (!proxy.body!.group.canCollide(otherBody.group)) {
       return false;
     }
 
@@ -358,15 +342,16 @@ export class SparseHashGridCollisionProcessor implements CollisionProcessor {
 
     const broadphaseSweep = ++this._broadphaseSweep;
 
-    let proxyId = 0;
     for (const proxy of this.hashGrid.objectToProxy.values()) {
-      proxy.id = proxyId++; // track proxies we've already processed
-      if (!proxy.owner.isActive || proxy.collisionType === CollisionType.PreventCollision) {
+      const body = proxy.body;
+      if (!proxy.owner || !proxy.owner.isActive || !body || body.collisionType === CollisionType.PreventCollision || proxy.hasZeroBounds) {
+        // Mark as scanned so later outer-loop proxies skip this non-collidable proxy in one check
+        proxy.broadphaseSweep = broadphaseSweep;
         continue;
       }
 
-      // a sleeping body's pairs are either dormant (carried over) or found from its awake neighbour's side
-      if (proxy.body?.isSleeping) {
+      // Sleeping and Fixed bodies only collide with awake Active/Passive bodies, which find them from their side
+      if (body.isSleeping || body.collisionType === CollisionType.Fixed) {
         continue;
       }
 
@@ -380,13 +365,8 @@ export class SparseHashGridCollisionProcessor implements CollisionProcessor {
         for (let otherIndex = 0; otherIndex < cell.proxies.length; otherIndex++) {
           const other = cell.proxies[otherIndex];
 
-          if (other.id === proxy.id) {
-            // skip self pairs
-            continue;
-          }
-
           if (other.broadphaseSweep === broadphaseSweep || other.proxySweep === proxySweep) {
-            // skip already scanned proxy pairs in this broadphase
+            // skip self pairs and already scanned proxy pairs in this broadphase
             continue;
           }
           other.proxySweep = proxySweep;

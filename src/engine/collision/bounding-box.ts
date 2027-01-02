@@ -385,8 +385,12 @@ export class BoundingBox {
     if (this.hasZeroDimensions) {
       return other.contains(this);
     }
-    const totalBoundingBox = this.combine(other);
-    return totalBoundingBox.width + e < other.width + this.width && totalBoundingBox.height + e < other.height + this.height;
+    if (e === 0) {
+      return this.right > other.left && other.right > this.left && this.bottom > other.top && other.bottom > this.top;
+    }
+    const overlapX = (this.right < other.right ? this.right : other.right) - (this.left > other.left ? this.left : other.left);
+    const overlapY = (this.bottom < other.bottom ? this.bottom : other.bottom) - (this.top > other.top ? this.top : other.top);
+    return overlapX > e && overlapY > e;
   }
 
   private static _SCRATCH_INTERSECT = [0, 0, 0, 0];

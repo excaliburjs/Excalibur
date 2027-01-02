@@ -265,14 +265,26 @@ export class BodyComponent extends Component implements Clonable<BodyComponent> 
     // Tweaked slightly for excalibur
 
     // What is their effective perceptive velocity, instead of instantaneous .vel/.angularVelocity
-    const effectiveVel = this.pos.sub(this.oldPos);
-    const effectiveAngularVel = angleDifference(canonicalizeAngle(this.rotation), canonicalizeAngle(this.oldRotation));
+    const pos = this.pos;
+    const oldPos = this.oldPos;
+    const dx = pos.x - oldPos.x;
+    const dy = pos.y - oldPos.y;
+    const rotation = this.rotation;
+    const oldRotation = this.oldRotation;
+
+    // Stationary body with zero accumulated motion stays at 0: skip trig, Math.pow, and clamp
+    if (this.sleepMotion === 0 && dx === 0 && dy === 0 && rotation === oldRotation) {
+      if (this.canFallAsleep) {
+        this.sleepTime += duration;
+      }
+      return;
+    }
+
+    const omega = rotation === oldRotation ? 0 : angleDifference(canonicalizeAngle(rotation), canonicalizeAngle(oldRotation));
 
     // This is effectively a massless kinetic energy term
     // We remove the mass terms from 1/2 mv^2 to keep objects of different masses from sleeping at different times
-    const vel = effectiveVel.magnitude;
-    const omega = effectiveAngularVel;
-    const currentMotion = vel * vel + omega * omega;
+    const currentMotion = dx * dx + dy * dy + omega * omega;
 
     // Bias is frame duration dependent (sleepBias is smeared over 1-s frames
     const bias = Math.pow(this._bodyConfig!.sleepBias, duration / 1000);

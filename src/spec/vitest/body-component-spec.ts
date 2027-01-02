@@ -162,4 +162,63 @@ describe('A body component', () => {
       expect(body.sleepMotion).toBe(0.001);
     });
   });
+
+  describe('updateMotion', () => {
+    it('takes the zero-allocation fast path for a stationary sleeping body', () => {
+      const actor = new ex.Actor({ x: 50, y: 50, width: 20, height: 20, collisionType: ex.CollisionType.Active });
+      actor.body.canSleep = true;
+      actor.body.captureOldTransform();
+      actor.body.sleep();
+      actor.body.sleepTime = 100;
+
+      const subSpy = vi.spyOn(actor.body.pos, 'sub');
+      const powSpy = vi.spyOn(Math, 'pow');
+
+      actor.body.updateMotion(16);
+
+      expect(subSpy).not.toHaveBeenCalled();
+      expect(powSpy).not.toHaveBeenCalled();
+      expect(actor.body.sleepMotion).toBe(0);
+      expect(actor.body.sleepTime).toBe(116);
+    });
+
+    it('decays sleepMotion for a stationary awake body without allocating vectors', () => {
+      const actor = new ex.Actor({ x: 50, y: 50, width: 20, height: 20, collisionType: ex.CollisionType.Active });
+      actor.body.canSleep = true;
+      actor.body.captureOldTransform();
+      actor.body.sleepMotion = 0.5;
+      const initial = actor.body.sleepMotion;
+
+      const subSpy = vi.spyOn(actor.body.pos, 'sub');
+      actor.body.updateMotion(1000);
+
+      expect(subSpy).not.toHaveBeenCalled();
+      expect(actor.body.sleepMotion).toBeCloseTo(initial * 0.5, 6);
+    });
+
+    it('updates sleepMotion for linear and angular movement and wakes teleported sleeping bodies', () => {
+      const actor = new ex.Actor({ x: 0, y: 0, width: 20, height: 20, collisionType: ex.CollisionType.Active });
+      actor.body.canSleep = true;
+      actor.body.captureOldTransform();
+      actor.body.sleep();
+      expect(actor.body.canWakeUp).toBe(false);
+
+      // Teleport position
+      actor.pos.setTo(10, 0);
+      actor.body.updateMotion(16);
+      expect(actor.body.sleepMotion).toBeGreaterThan(0);
+      expect(actor.body.canWakeUp).toBe(true);
+
+      // Reset and teleport rotation across the PI/-PI wrap boundary
+      actor.body.wake();
+      actor.body.captureOldTransform();
+      actor.body.sleep();
+      actor.rotation = Math.PI - 0.1;
+      actor.body.captureOldTransform();
+      actor.rotation = -Math.PI + 0.1; // shortest delta is 0.2 rad
+      actor.body.updateMotion(1000);
+      // bias = 0.5^1 = 0.5, currentMotion = 0.2^2 = 0.04 => 0.5 * 0 + 0.5 * 0.04 = 0.02
+      expect(actor.body.sleepMotion).toBeCloseTo(0.02, 5);
+    });
+  });
 });

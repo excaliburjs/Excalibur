@@ -369,4 +369,104 @@ describe('A Sparse Hash Grid Broadphase', () => {
       { point: ex.vec(79, 0), distance: 79, collider: actor3.collider.get(), body: actor3.body, normal: ex.vec(-1, -0) }
     ]);
   });
+
+  describe('sweep-counter broadphase deduplication', () => {
+    it('deduplicates pairs that overlap across multiple hash grid cells', () => {
+      const sut = new ex.SparseHashGridCollisionProcessor({ size: 20 });
+      const bigA = new ex.Actor({ x: 0, y: 0, width: 100, height: 100, collisionType: ex.CollisionType.Active });
+      const bigB = new ex.Actor({ x: 20, y: 20, width: 100, height: 100, collisionType: ex.CollisionType.Active });
+      bigA.collider.update();
+      bigB.collider.update();
+
+      sut.track(bigA.collider.get()!);
+      sut.track(bigB.collider.get()!);
+
+      const pairs = sut.broadphase([bigA.collider.get()!, bigB.collider.get()!], 16);
+      expect(pairs.length).toBe(1);
+    });
+
+    it('finds Active + Fixed pairs regardless of track order and skips Fixed + Fixed', () => {
+      const makeActors = () => {
+        const fixed1 = new ex.Actor({ x: 0, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.Fixed });
+        const fixed2 = new ex.Actor({ x: 10, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.Fixed });
+        const active = new ex.Actor({ x: 5, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+        fixed1.collider.update();
+        fixed2.collider.update();
+        active.collider.update();
+        return { fixed1, fixed2, active };
+      };
+
+      // Fixed tracked before Active
+      const sut1 = new ex.SparseHashGridCollisionProcessor({ size: 50 });
+      const a1 = makeActors();
+      sut1.track(a1.fixed1.collider.get()!);
+      sut1.track(a1.fixed2.collider.get()!);
+      sut1.track(a1.active.collider.get()!);
+      const pairs1 = sut1.broadphase([a1.fixed1.collider.get()!, a1.fixed2.collider.get()!, a1.active.collider.get()!], 16);
+      expect(pairs1.length).toBe(2);
+
+      // Active tracked before Fixed
+      const sut2 = new ex.SparseHashGridCollisionProcessor({ size: 50 });
+      const a2 = makeActors();
+      sut2.track(a2.active.collider.get()!);
+      sut2.track(a2.fixed1.collider.get()!);
+      sut2.track(a2.fixed2.collider.get()!);
+      const pairs2 = sut2.broadphase([a2.active.collider.get()!, a2.fixed1.collider.get()!, a2.fixed2.collider.get()!], 16);
+      expect(pairs2.length).toBe(2);
+    });
+
+    it('finds awake + sleeping pairs regardless of track order and skips dormant pairs', () => {
+      const makeActors = () => {
+        const sleeping = new ex.Actor({ x: 0, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+        const awake = new ex.Actor({ x: 10, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+        const fixed = new ex.Actor({ x: -10, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.Fixed });
+        sleeping.body.canSleep = true;
+        sleeping.body.sleep();
+        sleeping.collider.update();
+        awake.collider.update();
+        fixed.collider.update();
+        return { sleeping, awake, fixed };
+      };
+
+      // Sleeping tracked before awake
+      const sut1 = new ex.SparseHashGridCollisionProcessor({ size: 50 });
+      const a1 = makeActors();
+      sut1.track(a1.sleeping.collider.get()!);
+      sut1.track(a1.fixed.collider.get()!);
+      sut1.track(a1.awake.collider.get()!);
+      const pairs1 = sut1.broadphase([a1.sleeping.collider.get()!, a1.fixed.collider.get()!, a1.awake.collider.get()!], 16);
+      // awake+sleeping and awake+fixed (sleeping+fixed is dormant -> excluded)
+      expect(pairs1.length).toBe(2);
+
+      // Awake tracked before sleeping
+      const sut2 = new ex.SparseHashGridCollisionProcessor({ size: 50 });
+      const a2 = makeActors();
+      sut2.track(a2.awake.collider.get()!);
+      sut2.track(a2.sleeping.collider.get()!);
+      sut2.track(a2.fixed.collider.get()!);
+      const pairs2 = sut2.broadphase([a2.awake.collider.get()!, a2.sleeping.collider.get()!, a2.fixed.collider.get()!], 16);
+      expect(pairs2.length).toBe(2);
+    });
+
+    it('skips PreventCollision and inactive colliders without affecting active pairs', () => {
+      const sut = new ex.SparseHashGridCollisionProcessor({ size: 50 });
+      const prevent = new ex.Actor({ x: 0, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.PreventCollision });
+      const dead = new ex.Actor({ x: 0, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+      dead.isActive = false;
+      const activeA = new ex.Actor({ x: 0, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+      const activeB = new ex.Actor({ x: 10, y: 0, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+      prevent.collider.update();
+      dead.collider.update();
+      activeA.collider.update();
+      activeB.collider.update();
+
+      sut.track(prevent.collider.get()!);
+      sut.track(dead.collider.get()!);
+      sut.track(activeA.collider.get()!);
+      sut.track(activeB.collider.get()!);
+
+      const pairs = sut.broadphase([prevent.collider.get()!, dead.collider.get()!, activeA.collider.get()!, activeB.collider.get()!], 16);
+      expect(pairs.length).toBe(1);
+    });
+  });
 });

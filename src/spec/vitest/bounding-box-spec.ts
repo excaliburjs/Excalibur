@@ -171,6 +171,19 @@ function runBoundingBoxTests(creationType: string, createBoundingBox: Function) 
       expect(bb1.overlaps(bb2)).toBe(true);
     });
 
+    it('checks overlap without allocating via combine', () => {
+      const bb1 = new ex.BoundingBox({ left: 0, right: 100, top: 0, bottom: 100 });
+      const bb2 = new ex.BoundingBox({ left: 50, right: 150, top: 50, bottom: 150 });
+      const bb3 = new ex.BoundingBox({ left: 100, right: 200, top: 0, bottom: 100 });
+      const combineSpy = vi.spyOn(bb1, 'combine');
+
+      expect(bb1.overlaps(bb2)).toBe(true);
+      expect(bb1.overlaps(bb2, 10)).toBe(true);
+      expect(bb1.overlaps(bb2, 60)).toBe(false);
+      expect(bb1.overlaps(bb3)).toBe(false); // touching edges only
+      expect(combineSpy).not.toHaveBeenCalled();
+    });
+
     it('can collide with other bounding boxes', () => {
       const b2 = new ex.BoundingBox(2, 0, 20, 10);
       const b3 = new ex.BoundingBox(12, 0, 28, 10);

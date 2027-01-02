@@ -168,7 +168,8 @@ export class CollisionSystem extends System {
         const frameContacts = dormantContacts.length ? contacts.concat(dormantContacts) : contacts;
 
         if (this._physics.config.solver === SolverStrategy.Realistic) {
-          updateIslandSleepState(this._physics.config.bodies, this._bodies, frameContacts, elapsed / substep);
+          // TODO we could possbily enable this for Arcade, will require some thinking
+          updateIslandSleepState(this._physics.config.bodies, this._bodies, contacts, elapsed / substep, frameContacts);
         }
 
         solver.solve(frameContacts, elapsed / substep, step, substep);
@@ -260,10 +261,6 @@ export class CollisionSystem extends System {
     this._processor.debug(ex, 0);
   }
 
-  private _isDormantContact(contact: CollisionContact): boolean {
-    return Pair.isDormant(contact.bodyA, contact.bodyB) && !!contact.colliderA.owner?.isActive && !!contact.colliderB.owner?.isActive;
-  }
-
   public runContactStartEnd() {
     // If composite colliders are 'together' collisions may have a duplicate id because we want to treat those as a singular start/end
     for (const [id, c] of this._currentFrameContacts) {
@@ -272,9 +269,11 @@ export class CollisionSystem extends System {
         const colliderA = c.colliderA;
         const colliderB = c.colliderB;
         // A new contact wakes both participants, sleeping bodies are not solved
-        if (!this._isDormantContact(c)) {
-          c.bodyA!.isSleeping = false;
-          c.bodyB!.isSleeping = false;
+        if (c.bodyA) {
+          c.bodyA.isSleeping = false;
+        }
+        if (c.bodyB) {
+          c.bodyB.isSleeping = false;
         }
         const side = Side.fromDirection(c.mtv);
         const opposite = Side.getOpposite(side);
@@ -288,16 +287,14 @@ export class CollisionSystem extends System {
     // find all contacts that have ceased
     for (const [id, c] of this._lastFrameContacts) {
       if (!this._currentFrameContacts.has(id)) {
-        if (this._isDormantContact(c)) {
-          // neither body can move, the narrowphase just stopped reporting a barely touching
-          c.persist();
-          this._currentFrameContacts.set(id, c);
-          continue;
-        }
         const colliderA = c.colliderA;
         const colliderB = c.colliderB;
-        c.bodyA!.isSleeping = false;
-        c.bodyB!.isSleeping = false;
+        if (c.bodyA) {
+          c.bodyA.isSleeping = false;
+        }
+        if (c.bodyB) {
+          c.bodyB.isSleeping = false;
+        }
         const side = Side.fromDirection(c.mtv);
         const opposite = Side.getOpposite(side);
         colliderA.events.emit('collisionend', new CollisionEndEvent(colliderA, colliderB, side, c));

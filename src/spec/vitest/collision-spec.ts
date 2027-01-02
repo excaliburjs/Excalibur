@@ -606,4 +606,264 @@ describe('A Collision', () => {
         done();
       });
     }));
+
+  it('wakes a sleeping body and emits collisionend when its collider is cleared', () =>
+    new Promise<void>((done) => {
+      engine.stop();
+      engine.dispose();
+      engine = TestUtils.engine(
+        {
+          width: 600,
+          height: 400,
+          physics: {
+            solver: ex.SolverStrategy.Realistic,
+            gravity: ex.vec(0, 200),
+            bodies: { canSleepByDefault: true, sleepTimeThreshold: 200 }
+          }
+        },
+        ['use-canvas-context']
+      );
+      clock = engine.clock = engine.clock.toTestClock();
+
+      engine.start().then(() => {
+        const floor = new ex.Actor({ x: 300, y: 300, width: 600, height: 20, collisionType: ex.CollisionType.Fixed });
+        const box = new ex.Actor({ x: 300, y: 270, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+        engine.add(floor);
+        engine.add(box);
+
+        let boxEnds = 0;
+        box.on('collisionend', () => boxEnds++);
+
+        for (let i = 0; i < 250; i++) {
+          clock.step(16);
+        }
+        expect(box.body.isSleeping).toBe(true);
+        expect(boxEnds).toBe(0);
+
+        const yAtSleep = box.pos.y;
+        floor.collider.clear();
+
+        // Next frames should fire collisionend on box, wake it, and let gravity pull it down
+        for (let i = 0; i < 10; i++) {
+          clock.step(16);
+        }
+        expect(boxEnds).toBe(1);
+        expect(box.body.isSleeping).toBe(false);
+        expect(box.pos.y).toBeGreaterThan(yAtSleep + 1);
+        done();
+      });
+    }));
+
+  it('wakes and resolves a brand-new contact formed on the frame a body would fall asleep', () =>
+    new Promise<void>((done) => {
+      engine.stop();
+      engine.dispose();
+      engine = TestUtils.engine(
+        {
+          width: 600,
+          height: 400,
+          physics: {
+            solver: ex.SolverStrategy.Realistic,
+            gravity: ex.vec(0, 0),
+            bodies: { canSleepByDefault: true, sleepTimeThreshold: 100 }
+          }
+        },
+        ['use-canvas-context']
+      );
+      clock = engine.clock = engine.clock.toTestClock();
+
+      engine.start().then(() => {
+        const wall = new ex.Actor({ x: 300, y: 200, width: 40, height: 200, collisionType: ex.CollisionType.Fixed });
+        const box = new ex.Actor({ x: 200, y: 200, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+        engine.add(wall);
+        engine.add(box);
+
+        // Prime box to be right on the cusp of sleeping without touching the wall
+        for (let i = 0; i < 30; i++) {
+          clock.step(16);
+        }
+        box.body.sleepMotion = 0;
+        box.body.sleepTime = 500; // exceeds sleepTimeThreshold (100)
+        box.body.captureOldTransform();
+
+        // Place box overlapping wall by 10px with zero delta vs oldPos so updateIslandSleepState sleeps it on first contact
+        box.pos.setTo(270, 200);
+        box.body.captureOldTransform();
+
+        for (let i = 0; i < 30; i++) {
+          clock.step(16);
+        }
+
+        // The new contact must have woken the box and pushed it out of the wall (touching edge is x = 260)
+        expect(box.pos.x).toBeLessThan(262);
+        done();
+      });
+    }));
+
+  it('wakes and emits collisionend when a contact is canceled by a precollision handler', async () => {
+    engine.stop();
+    engine.dispose();
+    engine = TestUtils.engine(
+      {
+        width: 600,
+        height: 400,
+        physics: {
+          solver: ex.SolverStrategy.Realistic,
+          gravity: ex.vec(0, 200),
+          bodies: { canSleepByDefault: true, sleepTimeThreshold: 200 },
+          realistic: { warmStart: false }
+        }
+      },
+      ['use-canvas-context']
+    );
+    clock = engine.clock = engine.clock.toTestClock();
+
+    await engine.start();
+    const floor = new ex.Actor({ x: 300, y: 300, width: 600, height: 20, collisionType: ex.CollisionType.Fixed });
+    const box = new ex.Actor({ x: 300, y: 270, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+    engine.add(floor);
+    engine.add(box);
+
+    let cancelContact = false;
+    let ends = 0;
+    box.on('precollision', (evt) => {
+      if (cancelContact) {
+        evt.contact.cancel();
+      }
+    });
+    box.on('collisionend', () => ends++);
+
+    // Let box land and rest on floor while still awake
+    for (let i = 0; i < 10; i++) {
+      clock.step(16);
+    }
+    expect(box.body.isSleeping).toBe(false);
+    const yResting = box.pos.y;
+
+    // Cancel the floor contact and ensure the box stays awake, emits collisionend, and falls through
+    cancelContact = true;
+    for (let i = 0; i < 20; i++) {
+      clock.step(16);
+    }
+    expect(ends).toBeGreaterThanOrEqual(1);
+    expect(box.body.isSleeping).toBe(false);
+    expect(box.pos.y).toBeGreaterThan(yResting + 5);
+  });
+
+  it('keeps SeparationInfo intact when a sleeping contact is woken alongside other active collisions', () =>
+    new Promise<void>((done) => {
+      engine.stop();
+      engine.dispose();
+      engine = TestUtils.engine(
+        {
+          width: 600,
+          height: 400,
+          physics: {
+            solver: ex.SolverStrategy.Realistic,
+            gravity: ex.vec(0, 200),
+            bodies: { canSleepByDefault: true, sleepTimeThreshold: 150 }
+          }
+        },
+        ['use-canvas-context']
+      );
+      clock = engine.clock = engine.clock.toTestClock();
+
+      engine.start().then(() => {
+        const floor = new ex.Actor({ x: 300, y: 300, width: 600, height: 20, collisionType: ex.CollisionType.Fixed });
+        const sleeper = new ex.Actor({ x: 150, y: 270, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+        // Separate active colliding pair that exercises SeparatingAxis.SeparationPool every frame
+        const activeBouncer = new ex.Actor({ x: 450, y: 270, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+        activeBouncer.body.canSleep = false;
+
+        engine.add(floor);
+        engine.add(sleeper);
+        engine.add(activeBouncer);
+
+        for (let i = 0; i < 200; i++) {
+          clock.step(16);
+        }
+        expect(sleeper.body.isSleeping).toBe(true);
+
+        // Drop a small actor onto the sleeping box so sleeper wakes with its carried floor contact
+        const dropper = new ex.Actor({ x: 150, y: 210, width: 30, height: 30, collisionType: ex.CollisionType.Active });
+        engine.add(dropper);
+
+        for (let i = 0; i < 30; i++) {
+          clock.step(16);
+        }
+
+        // Sleeper should remain stably resting on the floor (no SeparationPool corruption explosion)
+        expect(sleeper.pos.y).toBeGreaterThan(260);
+        expect(sleeper.pos.y).toBeLessThan(280);
+        expect(Math.abs(sleeper.pos.x - 150)).toBeLessThan(5);
+        done();
+      });
+    }));
+
+  it('does not resurrect ended contacts when two bodies separate on the frame they would fall asleep', async () => {
+    engine.stop();
+    engine.dispose();
+    engine = TestUtils.engine(
+      {
+        width: 600,
+        height: 400,
+        physics: {
+          solver: ex.SolverStrategy.Realistic,
+          gravity: ex.vec(0, 0),
+          bodies: { canSleepByDefault: true, sleepTimeThreshold: 100 }
+        }
+      },
+      ['use-canvas-context']
+    );
+    clock = engine.clock = engine.clock.toTestClock();
+
+    await engine.start();
+    const boxA = new ex.Actor({ x: 200, y: 200, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+    const boxB = new ex.Actor({ x: 238, y: 200, width: 40, height: 40, collisionType: ex.CollisionType.Active });
+    // Separate unrelated pair so CollisionSystem runs updateIslandSleepState on the separation frame
+    const dummy = new ex.Actor({ x: 500, y: 350, width: 20, height: 20, collisionType: ex.CollisionType.Active });
+    dummy.body.canSleep = false;
+    const dummyFloor = new ex.Actor({ x: 500, y: 365, width: 40, height: 20, collisionType: ex.CollisionType.Fixed });
+    engine.add(boxA);
+    engine.add(boxB);
+    engine.add(dummy);
+    engine.add(dummyFloor);
+
+    let ends = 0;
+    boxA.on('collisionend', () => ends++);
+
+    // Step once so (boxA, boxB) is recorded in _lastFrameContacts
+    clock.step(16);
+
+    // Separate them cleanly and put both past sleep threshold with zero motion
+    boxA.pos.setTo(100, 200);
+    boxB.pos.setTo(400, 200);
+    boxA.vel.setTo(0, 0);
+    boxB.vel.setTo(0, 0);
+    boxA.body.captureOldTransform();
+    boxB.body.captureOldTransform();
+    boxA.body.sleepMotion = 0;
+    boxB.body.sleepMotion = 0;
+    boxA.body.sleepTime = 500;
+    boxB.body.sleepTime = 500;
+
+    clock.step(16);
+
+    // Ceased contact fires collisionend and wakes both bodies so lost support cannot freeze them
+    expect(ends).toBe(1);
+    expect(boxA.body.isSleeping).toBe(false);
+    expect(boxB.body.isSleeping).toBe(false);
+
+    // Once both settle back to sleep, waking boxB must not wake the separated boxA via a phantom contact
+    for (let i = 0; i < 80; i++) {
+      clock.step(16);
+    }
+    expect(boxA.body.isSleeping).toBe(true);
+    expect(boxB.body.isSleeping).toBe(true);
+
+    boxB.body.wake();
+    clock.step(16);
+    expect(boxB.body.isSleeping).toBe(false);
+    expect(boxA.body.isSleeping).toBe(true);
+  });
 });
